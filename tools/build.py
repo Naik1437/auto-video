@@ -167,6 +167,12 @@ def main():
     token = os.environ.get("POLLINATIONS_TOKEN", "").strip()
     cfg = json.loads((project / "scenes.json").read_text(encoding="utf-8"))
     scenes = cfg["scenes"]
+    limit = int(os.environ.get("PREVIEW_SCENES", "0") or 0)
+    if limit:
+        scenes = scenes[:limit]
+        cfg["thumbnail_scene"] = 1
+    if cfg.get("voice_engine") == "gemini" and not offline and not os.environ.get("GEMINI_API_KEY"):
+        raise SystemExit("GEMINI_API_KEY secret is missing: add it in GitHub Settings -> Secrets -> Actions.")
     work = project / "work"
     out_dir = project / "output"
     for p in (work / "voice", work / "pics", work / "clips", out_dir):
@@ -174,12 +180,20 @@ def main():
 
     print(f"{len(scenes)} scenes", flush=True)
 
-    # 1. voices (fast) -> exact length of every scene
+    # 1. voices -> exact length of every scene
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    ext = "wav" if gemini_key and not offline else "mp3"
+    if ext == "wav":
+        sys.path.insert(0, str(pathlib.Path(__file__).parent))
+        import gemini_voice
+        gemini_voice.narrate(gemini_key, scenes, cfg.get("gemini_voice", "Charon"),
+                             cfg.get("narration_style", "Read in Hindi like a documentary narrator."), work)
     lengths = []
     for i, s in enumerate(scenes):
-        a = work / "voice" / f"{i:03}.mp3"
-        make_voice(s["text"], cfg["voice"], cfg.get("rate", "+0%"), a, offline)
-        lengths.append(duration(a) + cfg.get("pause_sec", 0.35))
+        a = work / "voice" / f"{i:03}.{ext}"
+        if ext == "mp3":
+            make_voice(s["text"], cfg["voice"], cfg.get("rate", "+0%"), a, offline)
+        lengths.append(duration(a) + (0.0 if ext == "wav" else cfg.get("pause_sec", 0.35)))
         print(f"voice {i + 1}/{len(scenes)}  {lengths[-1]:.1f}s", flush=True)
     print(f"Total length: {sum(lengths) / 60:.1f} min", flush=True)
 
@@ -205,11 +219,26 @@ def main():
     import gc
     gc.collect()
 
-    # 3. one zoom clip per scene, timed to its voice
+    # 3. one clip per scene, timed to its voice, with a 3D camera move
+    sys.path.insert(0, str(pathlib.Path(__file__).parent))
+    use_3d = not offline or os.environ.get("TEST_3D")
+    if use_3d:
+        import depth_camera
     for i in range(len(scenes)):
         c = work / "clips" / f"{i:03}.mp4"
-        make_clip(work / "pics" / f"{i:03}.jpg", work / "voice" / f"{i:03}.mp3",
-                  lengths[i], i % 2 == 0, c)
+        pic, aud = work / "pics" / f"{i:03}.jpg", work / "voice" / f"{i:03}.{ext}"
+        try:
+            if not use_3d:
+                raise RuntimeError("offline")
+            d = depth_camera.depth_map(pic, W, H) if not os.environ.get("TEST_3D") else None
+            if d is None:  # offline test: fake depth (bottom of picture = near)
+                import numpy as np
+                d = np.tile(np.linspace(0, 1, H, dtype=np.float32)[:, None], (1, W))
+            depth_camera.render(pic, d, aud, lengths[i], i, c, FPS)
+        except Exception as e:
+            if use_3d:
+                print(f"  3D move failed on scene {i + 1} ({e}); using zoom", flush=True)
+            make_clip(pic, aud, lengths[i], i % 2 == 0, c)
         print(f"clip {i + 1}/{len(scenes)}", flush=True)
 
     # 4. join clips

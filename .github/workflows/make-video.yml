@@ -10,6 +10,10 @@ on:
         description: "Project folder inside projects/ (e.g. safed-sagar)"
         required: true
         default: "safed-sagar"
+      preview:
+        description: "Only the first N scenes, for a quick check (0 = full video)"
+        required: false
+        default: "0"
 
 permissions:
   contents: write
@@ -28,13 +32,14 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg fonts-noto-core
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q edge-tts requests pillow diffusers transformers accelerate
+          pip install -q edge-tts requests pillow diffusers transformers accelerate opencv-python-headless numpy
 
       - name: Reuse the picture model from last time
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-sd-turbo-v1
+          key: hf-models-v2
+          restore-keys: hf-
 
       - name: Pick which videos to make
         id: pick
@@ -52,6 +57,8 @@ jobs:
       - name: Make the videos
         env:
           POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PREVIEW_SCENES: ${{ github.event.inputs.preview }}
         run: |
           for p in ${{ steps.pick.outputs.projects }}; do
             python tools/build.py "projects/$p"
@@ -63,9 +70,11 @@ jobs:
         run: |
           for p in ${{ steps.pick.outputs.projects }}; do
             o="projects/$p/output"
-            gh release create "$p-run${{ github.run_number }}" \
+            tag="$p-run${{ github.run_number }}"
+            [ "${{ github.event.inputs.preview }}" != "" ] && [ "${{ github.event.inputs.preview }}" != "0" ] && tag="$p-preview-run${{ github.run_number }}"
+            gh release create "$tag" \
               "$o/video.mp4" "$o/thumbnail.jpg" "$o/captions.srt" "$o/youtube.txt" \
-              --title "$p (run ${{ github.run_number }})" --notes-file "$o/youtube.txt"
+              --title "$tag" --notes-file "$o/youtube.txt"
           done
 
       - name: Backup copy
