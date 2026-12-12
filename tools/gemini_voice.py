@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import time
+import urllib.error
 import urllib.request
 
 API = "https://generativelanguage.googleapis.com/v1beta"
@@ -32,42 +33,62 @@ def pick_model(key):
     def rank(n):
         nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", n)]
         return ("flash" in n and "lite" not in n, nums[0] if nums else 0, "preview" not in n)
-    best = max(names, key=rank)
-    print(f"Gemini voice model: {best}  (available: {', '.join(sorted(names))})", flush=True)
-    return best
+    ranked = sorted(names, key=rank, reverse=True)
+    print(f"Gemini voice models (best first): {', '.join(ranked)}", flush=True)
+    return ranked
 
 
-def tts_chunk(key, model, text, voice, style, out_wav):
-    body = {
+def _save_audio(part, out_wav):
+    raw = base64.b64decode(part["data"])
+    mime = part.get("mimeType", "")
+    if raw[:4] == b"RIFF" or "wav" in mime:
+        cmd = ["ffmpeg", "-y", "-i", "-"]
+    else:
+        m = re.search(r"rate=(\d+)", mime)
+        cmd = ["ffmpeg", "-y", "-f", "s16le", "-ar", m.group(1) if m else "24000", "-ac", "1", "-i", "-"]
+    subprocess.run(cmd + ["-ar", "48000", "-ac", "2", str(out_wav)], input=raw, check=True,
+                   capture_output=True)
+
+
+def tts_chunk(key, models, text, voice, style, out_wav):
+    resp_file = out_wav.with_suffix(".json")
+    if resp_file.exists():  # never pay twice for the same audio
+        _save_audio(json.loads(resp_file.read_text()), out_wav)
+        return
+    body = json.dumps({
         "contents": [{"parts": [{"text": f"{style}\n\n{text}"}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
         },
-    }
-    req = urllib.request.Request(
-        f"{API}/models/{model}:generateContent?key={key}",
-        data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-    for attempt in range(6):
-        try:
-            with urllib.request.urlopen(req, timeout=600) as r:
-                data = json.loads(r.read())
+    }).encode()
+    for model in models:
+        for attempt in range(3):
+            req = urllib.request.Request(f"{API}/models/{model}:generateContent?key={key}",
+                                         data=body, headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=900) as r:
+                    data = json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                msg = e.read().decode(errors="ignore")[:300]
+                print(f"  {model}: HTTP {e.code} {msg}", flush=True)
+                if e.code == 429 and "PerDay" in msg:
+                    break                     # daily limit: try the next model
+                if e.code in (400, 401, 403, 404):
+                    break
+                time.sleep(65)
+                continue
+            except Exception as e:
+                print(f"  {model}: {e}", flush=True)
+                time.sleep(30)
+                continue
             part = data["candidates"][0]["content"]["parts"][0]["inlineData"]
-            rate = int(re.search(r"rate=(\d+)", part.get("mimeType", "rate=24000")).group(1))
-            pcm = base64.b64decode(part["data"])
-            subprocess.run(["ffmpeg", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "-",
-                            "-ar", "48000", "-ac", "2", str(out_wav)],
-                           input=pcm, check=True, capture_output=True)
+            print(f"  voice from {model}, type {part.get('mimeType')}", flush=True)
+            resp_file.write_text(json.dumps(part))
+            _save_audio(part, out_wav)
+            time.sleep(65)  # free tier: tokens per minute
             return
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode(errors="ignore")[:300]
-            print(f"  Gemini HTTP {e.code}: {msg}", flush=True)
-            if e.code in (400, 401, 403):
-                raise
-        except Exception as e:
-            print(f"  Gemini retry {attempt + 1}: {e}", flush=True)
-        time.sleep(30 * (attempt + 1))  # free tier allows ~3 requests per minute
-    raise RuntimeError("Gemini voice failed")
+    raise RuntimeError("Gemini voice failed on every model (daily free limit reached?)")
 
 
 def silences(wav):
@@ -86,9 +107,9 @@ def duration(path):
     return float(out)
 
 
-def narrate(key, scenes, voice, style, work, chunk_scenes=30):
+def narrate(key, scenes, voice, style, work, chunk_scenes=56):
     """Writes work/voice/NNN.wav for every scene. Returns nothing."""
-    model = pick_model(key)
+    models = pick_model(key)
     vdir = work / "voice"
     groups = [list(range(i, min(i + chunk_scenes, len(scenes))))
               for i in range(0, len(scenes), chunk_scenes)]
@@ -99,8 +120,7 @@ def narrate(key, scenes, voice, style, work, chunk_scenes=30):
         if not chunk.exists():
             text = "\n".join(scenes[i]["text"] for i in idx)
             print(f"Gemini voice part {g_no + 1}/{len(groups)} ({len(idx)} scenes)", flush=True)
-            tts_chunk(key, model, text, voice, style, chunk)
-            time.sleep(22)
+            tts_chunk(key, models, text, voice, style, chunk)
         total = duration(chunk)
         pauses = silences(chunk)
         # Expected scene ends by text length, then snapped to the nearest real pause.
