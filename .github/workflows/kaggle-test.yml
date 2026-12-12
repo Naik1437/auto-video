@@ -35,9 +35,16 @@ jobs:
           ]}
           EOF
           echo "{\"title\": \"auto-video-input\", \"id\": \"$U/auto-video-input\", \"licenses\": [{\"name\": \"CC0-1.0\"}]}" > ds/dataset-metadata.json
-          kaggle datasets version -p ds -m "test $GITHUB_RUN_NUMBER" -r zip 2>&1 | tee v.txt || true
-          if grep -qiE "not found|404|does not exist" v.txt; then kaggle datasets create -p ds -r zip; fi
-          sleep 60
+          if kaggle datasets status $U/auto-video-input 2>&1 | grep -qi ready; then
+            kaggle datasets version -p ds -m "test $GITHUB_RUN_NUMBER" -r zip
+          else
+            kaggle datasets create -p ds -r zip
+          fi
+          for i in $(seq 1 20); do
+            kaggle datasets status $U/auto-video-input 2>&1 | tee st.txt | tail -1
+            grep -qi ready st.txt && break
+            sleep 15
+          done
       - name: Start the GPU job on Kaggle
         run: |
           U=${{ steps.me.outputs.user }}
@@ -70,5 +77,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=$(ls out/clips/*.mp4 out/log.json out/*.log 2>/dev/null)
+          files=$(ls out/clips/*.mp4 out/log.json out/*.log 2>/dev/null || true)
           [ -n "$files" ] && gh release create "kaggle-test-${{ github.run_number }}" $files --title "Kaggle test ${{ github.run_number }}" --notes "LTX-Video test" || echo "nothing to publish"
