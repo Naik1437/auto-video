@@ -1,0 +1,78 @@
+name: AI animate (Kaggle GPU)
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Project folder inside projects/"
+        required: true
+        default: "safed-sagar"
+
+permissions:
+  contents: write
+
+jobs:
+  animate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      P: ${{ github.event.inputs.project }}
+      U: nilyanaik
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "kaggle>=1.8"
+      - name: Get the pictures made before
+        uses: actions/cache/restore@v4
+        with:
+          path: projects/*/work/piccache
+          key: pics-v2-${{ github.run_id }}
+          restore-keys: pics-v2-
+      - name: Upload pictures to Kaggle
+        run: |
+          python tools/kaggle/prepare.py "projects/$P" ds
+          echo "{\"title\": \"auto-video-input\", \"id\": \"$U/auto-video-input\", \"licenses\": [{\"name\": \"CC0-1.0\"}]}" > ds/dataset-metadata.json
+          if kaggle datasets status $U/auto-video-input 2>&1 | grep -qi ready; then
+            kaggle datasets version -p ds -m "$P run $GITHUB_RUN_NUMBER" -r zip
+          else
+            kaggle datasets create -p ds -r zip
+          fi
+          sleep 30
+          for i in $(seq 1 30); do
+            kaggle datasets status $U/auto-video-input 2>&1 | tee st.txt | tail -1
+            grep -qi ready st.txt && break
+            sleep 15
+          done
+      - name: Start the GPU job
+        run: |
+          mkdir -p k && cp tools/kaggle/kernel/animate.py k/
+          cat > k/kernel-metadata.json <<EOF
+          {"id": "$U/auto-video-animate", "title": "auto-video-animate", "code_file": "animate.py",
+           "language": "python", "kernel_type": "script", "is_private": true,
+           "enable_gpu": true, "enable_internet": true,
+           "dataset_sources": ["$U/auto-video-input"], "competition_sources": [], "kernel_sources": []}
+          EOF
+          kaggle kernels push -p k
+      - name: Wait (about 4 hours for 111 scenes)
+        run: |
+          for i in $(seq 1 330); do
+            s=$(kaggle kernels status $U/auto-video-animate 2>&1 | tail -1)
+            echo "$(date +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break
+            sleep 60
+          done
+      - name: Download the clips
+        if: always()
+        run: |
+          mkdir -p out && kaggle kernels output $U/auto-video-animate -p out || true
+          cat out/log.json | head -c 2000 || true
+          ls out/clips | wc -l
+      - name: Publish the clips
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d out/clips ] || exit 0
+          (cd out && zip -qr ../anim.zip clips log.json)
+          gh release delete "anim-$P" -y --cleanup-tag || true
+          gh release create "anim-$P" anim.zip --title "AI animation clips: $P" --notes "From Kaggle run $GITHUB_RUN_NUMBER"

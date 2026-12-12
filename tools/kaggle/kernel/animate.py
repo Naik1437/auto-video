@@ -26,7 +26,6 @@ print(f"{len(jobs['clips'])} clips to make on {log['gpu']}", flush=True)
 
 # Try the fast distilled model first, then fall back.
 CANDIDATES = jobs.get("models", [
-    ("Lightricks/LTX-Video-0.9.6-distilled", "condition", 8, 1.0),
     ("Lightricks/LTX-Video-0.9.5", "condition", 30, 3.0),
     ("Lightricks/LTX-Video", "i2v", 40, 3.0),
 ])
