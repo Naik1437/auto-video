@@ -187,7 +187,7 @@ def narrate(key, scenes, voice, style, work, chunk_scenes=56):
         def ok(a, b, loose=False):
             (ka, ta), (kb, tb) = a, b
             expect = sum(lens[ka:kb]) * rate
-            return tb - ta > 0.3 and (loose or 0.35 * expect <= tb - ta <= 3.0 * expect)
+            return tb - ta > 0.3 and (loose or 0.5 * expect <= tb - ta <= 2.0 * expect)
 
         best = [None] * len(pts)  # (chain length, previous index)
         best[0] = (1, -1)
@@ -219,8 +219,9 @@ def narrate(key, scenes, voice, style, work, chunk_scenes=56):
         for k in range(1, n):
             guess = starts[k]
             lo, hi = (guess - 0.45, guess + 0.1) if trusted[k] else (guess - 1.2, guess + 1.2)
-            near = [p for p in pauses if prev + 0.3 < p < total - 0.2 and lo < p < hi]
-            cut = min(near, key=lambda p: abs(p - guess)) if near else max(guess - 0.05, prev + 0.3)
+            floor = prev + max(0.3, 0.5 * lens[k - 1] * rate)  # no line shorter than half its expected length
+            near = [p for p in pauses if floor < p < total - 0.2 and lo < p < hi]
+            cut = min(near, key=lambda p: abs(p - guess)) if near else max(guess - 0.05, floor)
             cuts.append(cut)
             prev = cut
         cuts.append(total)
