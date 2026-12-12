@@ -71,10 +71,26 @@ def fit_picture(src, dst):
 
 
 _PIPE = None
+_CLIP = None
 
 
-def local_picture(prompt, seed, out):
-    """Free picture made on the GitHub computer itself (SD-Turbo, no website, no account)."""
+def clip_score(images, text):
+    """How well each picture matches the line (CLIP, higher = better)."""
+    global _CLIP
+    import torch
+    from transformers import CLIPModel, CLIPProcessor
+    if _CLIP is None:
+        name = "openai/clip-vit-base-patch32"
+        _CLIP = (CLIPModel.from_pretrained(name).eval(), CLIPProcessor.from_pretrained(name))
+    model, proc = _CLIP
+    with torch.no_grad():
+        x = proc(text=[text], images=images, return_tensors="pt", padding=True, truncation=True)
+        return model(**x).logits_per_image[:, 0].tolist()
+
+
+def local_picture(prompt, seed, out, subject="", candidates=3):
+    """Free picture made on the GitHub computer (SD-Turbo). Makes several and keeps
+    the one an AI checker (CLIP) says matches the line best."""
     global _PIPE
     import torch
     from diffusers import AutoPipelineForText2Image
@@ -83,20 +99,25 @@ def local_picture(prompt, seed, out):
         _PIPE = AutoPipelineForText2Image.from_pretrained("stabilityai/sd-turbo", torch_dtype=torch.float32)
         _PIPE.enable_attention_slicing()
         _PIPE.set_progress_bar_config(disable=True)
-    im = _PIPE(prompt, num_inference_steps=1, guidance_scale=0.0, width=768, height=432,
-               generator=torch.manual_seed(seed)).images[0]
+    ims = [_PIPE(prompt, num_inference_steps=1, guidance_scale=0.0, width=768, height=432,
+                 generator=torch.manual_seed(seed * 10 + k)).images[0] for k in range(candidates)]
+    best = 0
+    if candidates > 1:
+        scores = clip_score(ims, subject or prompt)
+        best = max(range(len(ims)), key=lambda k: scores[k])
+        print(f"  match scores {[round(x, 1) for x in scores]} -> kept #{best + 1}", flush=True)
     tmp = out.with_suffix(".png")
-    im.save(tmp)
+    ims[best].save(tmp)
     fit_picture(tmp, out)
     tmp.unlink()
     return True
 
 
-def make_picture(prompt, seed, out, offline, token):
+def make_picture(prompt, seed, out, offline, token, subject="", candidates=3):
     if out.exists() and out.stat().st_size > 5000:
         return True
     if not offline and not token:
-        return local_picture(prompt, seed, out)
+        return local_picture(prompt, seed, out, subject, candidates)
     if offline:
         from PIL import Image, ImageDraw
         im = Image.new("RGB", (W, H), (200 + seed % 40, 180, 140))
@@ -180,26 +201,31 @@ def main():
 
     print(f"{len(scenes)} scenes", flush=True)
 
-    # 1. voices -> exact length of every scene
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    ext = "wav" if gemini_key and not offline else "mp3"
-    if ext == "wav":
-        sys.path.insert(0, str(pathlib.Path(__file__).parent))
-        import gemini_voice
-        gemini_voice.narrate(gemini_key, scenes, cfg.get("gemini_voice", "Charon"),
-                             cfg.get("narration_style", "Read in Hindi like a documentary narrator."), work)
     lengths = []
-    for i, s in enumerate(scenes):
-        a = work / "voice" / f"{i:03}.{ext}"
-        if ext == "mp3":
-            make_voice(s["text"], cfg["voice"], cfg.get("rate", "+0%"), a, offline)
-        lengths.append(duration(a) + (0.0 if ext == "wav" else cfg.get("pause_sec", 0.35)))
-        print(f"voice {i + 1}/{len(scenes)}  {lengths[-1]:.1f}s", flush=True)
-    print(f"Total length: {sum(lengths) / 60:.1f} min", flush=True)
+    if not os.environ.get("SHARD"):  # picture-only jobs skip the voice
+        # 1. voices -> exact length of every scene
+        gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        ext = "wav" if gemini_key and not offline else "mp3"
+        if ext == "wav":
+            sys.path.insert(0, str(pathlib.Path(__file__).parent))
+            import gemini_voice
+            gemini_voice.narrate(gemini_key, scenes, cfg.get("gemini_voice", "Charon"),
+                                 cfg.get("narration_style", "Read in Hindi like a documentary narrator."), work)
+        for i, s in enumerate(scenes):
+            a = work / "voice" / f"{i:03}.{ext}"
+            if ext == "mp3":
+                make_voice(s["text"], cfg["voice"], cfg.get("rate", "+0%"), a, offline)
+            lengths.append(duration(a) + (0.0 if ext == "wav" else cfg.get("pause_sec", 0.35)))
+            print(f"voice {i + 1}/{len(scenes)}  {lengths[-1]:.1f}s", flush=True)
+        print(f"Total length: {sum(lengths) / 60:.1f} min", flush=True)
 
     # 2. pictures (~25 s each on GitHub's free computer)
     last_good = None
+    shard = os.environ.get("SHARD", "")  # "k/n": this job makes only every n-th picture
+    k_n = tuple(int(x) for x in shard.split("/")) if shard else None
     for i, s in enumerate(scenes):
+        if k_n and i % k_n[1] != k_n[0]:
+            continue
         img = work / "pics" / f"{i:03}.jpg"
         prompt = f"{s['prompt']}, {cfg['style']}"
         t0 = time.time()
@@ -208,7 +234,8 @@ def main():
         cache.parent.mkdir(exist_ok=True)
         if cache.exists() and not img.exists():
             img.write_bytes(cache.read_bytes())
-        if make_picture(prompt, cfg.get("seed", 42) + i, img, offline, token):
+        if make_picture(prompt, cfg.get("seed", 42) + i, img, offline, token,
+                        s["prompt"], cfg.get("candidates", 3)):
             last_good = img
             if not cache.exists():
                 cache.write_bytes(img.read_bytes())
@@ -221,8 +248,12 @@ def main():
         if token and not offline:  # Pollinations: be gentle
             time.sleep(max(0, 3 - (time.time() - t0)))
 
-    global _PIPE
-    _PIPE = None  # free the memory before editing
+    if k_n:
+        print(f"Pictures for shard {shard} done.", flush=True)
+        return
+
+    global _PIPE, _CLIP
+    _PIPE = _CLIP = None  # free the memory before editing
     import gc
     gc.collect()
 
