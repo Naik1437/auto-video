@@ -277,6 +277,8 @@ def narrate(key, scenes, voice, style, work, chunk_scenes=56):
             floor = prev + max(0.3, 0.5 * lens[k - 1] * rate)  # no line shorter than half its expected length
             near = [p for p in pauses if floor < p < total - 0.2 and lo < p < hi]
             cut = min(near, key=lambda p: abs(p - guess)) if near else max(guess - 0.05, floor)
+            cut = min(cut, total - 0.3 * (n - k))   # always leave room for the remaining lines
+            cut = max(cut, prev + 0.1)
             cuts.append(cut)
             prev = cut
         cuts.append(total)
