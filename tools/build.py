@@ -1,6 +1,7 @@
 """Turn projects/<name>/scenes.json into a finished YouTube video.
 
-Steps: Hindi voice per scene (edge-tts) -> one AI picture per scene (Pollinations)
+Steps: Hindi voice per scene (edge-tts) -> one AI picture per scene (SD-Turbo on the GitHub computer, free;
+Pollinations instead if a POLLINATIONS_TOKEN secret is set)
 -> slow-zoom clip per scene timed to its voice -> join -> soft music -> captions,
 thumbnail and YouTube text.
 
@@ -69,9 +70,33 @@ def fit_picture(src, dst):
     im.crop((left, top, left + W, top + H)).save(dst, quality=93)
 
 
+_PIPE = None
+
+
+def local_picture(prompt, seed, out):
+    """Free picture made on the GitHub computer itself (SD-Turbo, no website, no account)."""
+    global _PIPE
+    import torch
+    from diffusers import AutoPipelineForText2Image
+    if _PIPE is None:
+        torch.set_num_threads(os.cpu_count())
+        _PIPE = AutoPipelineForText2Image.from_pretrained("stabilityai/sd-turbo", torch_dtype=torch.float32)
+        _PIPE.enable_attention_slicing()
+        _PIPE.set_progress_bar_config(disable=True)
+    im = _PIPE(prompt, num_inference_steps=1, guidance_scale=0.0, width=768, height=432,
+               generator=torch.manual_seed(seed)).images[0]
+    tmp = out.with_suffix(".png")
+    im.save(tmp)
+    fit_picture(tmp, out)
+    tmp.unlink()
+    return True
+
+
 def make_picture(prompt, seed, out, offline, token):
     if out.exists() and out.stat().st_size > 5000:
         return True
+    if not offline and not token:
+        return local_picture(prompt, seed, out)
     if offline:
         from PIL import Image, ImageDraw
         im = Image.new("RGB", (W, H), (200 + seed % 40, 180, 140))
@@ -81,7 +106,7 @@ def make_picture(prompt, seed, out, offline, token):
         im.save(out, quality=90)
         return True
     import requests
-    url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt) +
+    url = ("https://gen.pollinations.ai/image/" + urllib.parse.quote(prompt) +
            f"?width={W}&height={H}&seed={seed}&model=flux&nologo=true")
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     for attempt in range(6):
@@ -158,7 +183,7 @@ def main():
         print(f"voice {i + 1}/{len(scenes)}  {lengths[-1]:.1f}s", flush=True)
     print(f"Total length: {sum(lengths) / 60:.1f} min", flush=True)
 
-    # 2. pictures (slow: free service allows ~1 picture per 15 s without a token)
+    # 2. pictures (~25 s each on GitHub's free computer)
     last_good = None
     for i, s in enumerate(scenes):
         img = work / "pics" / f"{i:03}.jpg"
@@ -172,8 +197,13 @@ def main():
         else:
             raise RuntimeError("First picture failed; Pollinations may be down.")
         print(f"picture {i + 1}/{len(scenes)}", flush=True)
-        if not offline:
-            time.sleep(max(0, (3 if token else 16) - (time.time() - t0)))
+        if token and not offline:  # Pollinations: be gentle
+            time.sleep(max(0, 3 - (time.time() - t0)))
+
+    global _PIPE
+    _PIPE = None  # free the memory before editing
+    import gc
+    gc.collect()
 
     # 3. one zoom clip per scene, timed to its voice
     for i in range(len(scenes)):

@@ -70,8 +70,8 @@
     {"text": "वो जानते थे कि नीचे मिसाइलें हैं.", "prompt": "view from above of mountain ridges with hidden missile launchers behind rocks"},
     {"text": "फिर भी वो रुके नहीं.", "prompt": "determined eyes of the pilot looking down through the canopy"},
     {"text": "और फिर — एक मिसाइल ने उनका विमान गिरा दिया.", "prompt": "a jet hit by a missile far away in the sky, flash and smoke cloud"},
-    {"text": "Ajay Ahuja शहीद हो गए.", "prompt": "an Indian flag at half mast on a snowy hill at sunset, solemn"},
-    {"text": "उन्हें मरणोपरांत वीर चक्र से सम्मानित किया गया.", "prompt": "a gallantry medal resting on a folded Indian flag, warm soft light"},
+    {"text": "Ajay Ahuja शहीद हो गए.", "prompt": "a single candle and a pilot helmet resting on a rock at sunset, solemn"},
+    {"text": "उन्हें मरणोपरांत वीर चक्र से सम्मानित किया गया.", "prompt": "a gallantry medal resting on a dark velvet cushion, warm soft light"},
     {"text": "Nachiketa पकड़े गए,", "prompt": "a pilot with raised hands surrounded by shadowy soldiers on a mountain"},
     {"text": "और कुछ दिनों बाद उन्हें भारत लौटाया गया.", "prompt": "a pilot walking through a border gate toward smiling Indian officials"},
     {"text": "एक ही दिन में दो jets.", "prompt": "two fighter jet drawings crossed out on a blackboard"},
@@ -112,11 +112,11 @@
     {"text": "Mirage विमानों ने laser-guided bombs से", "prompt": "delta-wing jets flying in formation toward a mountain peak"},
     {"text": "टाइगर हिल के command post को निशाना बनाया.", "prompt": "a bright flash and smoke on a distant mountain peak"},
     {"text": "दस दिन बाद, 4 जुलाई को,", "prompt": "cartoon soldiers climbing a snowy ridge at dawn with determination"},
-    {"text": "भारतीय सेना ने टाइगर हिल वापस जीत ली.", "prompt": "cartoon Indian soldiers raising the tricolour flag on top of a snowy peak, joyful"},
+    {"text": "भारतीय सेना ने टाइगर हिल वापस जीत ली.", "prompt": "cartoon Indian soldiers cheering with raised arms on top of a snowy peak at sunrise, joyful"},
 
     {"text": "16 जुलाई को Operation Safed Sagar ख़त्म हुआ.", "prompt": "fighter jets landing at an airbase at sunset"},
     {"text": "लगभग 1,200 missions.", "prompt": "a wall board filled with hundreds of tally marks, cartoon pilots smiling"},
-    {"text": "और 26 जुलाई को भारत ने कारगिल में जीत का ऐलान किया —", "prompt": "crowds celebrating with Indian flags in a town square"},
+    {"text": "और 26 जुलाई को भारत ने कारगिल में जीत का ऐलान किया —", "prompt": "happy crowds celebrating with fireworks in a town square"},
     {"text": "जिसे आज हम कारगिल विजय दिवस के रूप में मनाते हैं.", "prompt": "a war memorial with flowers and candles, cartoon soldiers saluting"},
     {"text": "जंग ज़मीन पर हमारे जवानों ने जीती.", "prompt": "cartoon soldiers standing proudly on a mountain ridge"},
     {"text": "लेकिन आसमान से मिली मदद ने कई जानें बचाईं.", "prompt": "jets flying over soldiers on a ridge who wave up at them"},
@@ -132,6 +132,6 @@
     {"text": "सीरीज़ का कौन-सा सीन आपको सबसे ज़्यादा पसंद आया?", "prompt": "cartoon young man thinking, a thought bubble with a fighter jet"},
     {"text": "और अगर ऐसी ही असली कहानियाँ चाहिए, तो channel subscribe कर लीजिए.", "prompt": "a cartoon character happily pressing a big red button with a bell icon"},
     {"text": "अगली video में — एक और web series के पीछे का सच.", "prompt": "a mysterious door opening with warm light and film reels inside"},
-    {"text": "जय हिंद.", "prompt": "Indian flag waving against a blue sky with snowy mountains"}
+    {"text": "जय हिंद.", "prompt": "a fighter jet flying into a bright sunrise over snowy mountains"}
   ]
 }

@@ -27,7 +27,14 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg fonts-noto-core
-          pip install -q edge-tts requests pillow
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q edge-tts requests pillow diffusers transformers accelerate
+
+      - name: Reuse the picture model from last time
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-sd-turbo-v1
 
       - name: Pick which videos to make
         id: pick
