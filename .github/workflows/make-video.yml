@@ -1,0 +1,70 @@
+name: Make video
+
+on:
+  push:
+    paths:
+      - "projects/**/scenes.json"
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Project folder inside projects/ (e.g. safed-sagar)"
+        required: true
+        default: "safed-sagar"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-noto-core
+          pip install -q edge-tts requests pillow
+
+      - name: Pick which videos to make
+        id: pick
+        run: |
+          if [ -n "${{ github.event.inputs.project }}" ]; then
+            list="${{ github.event.inputs.project }}"
+          elif [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${{ github.event.before }}" 2>/dev/null; then
+            list=$(ls projects)
+          else
+            list=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- 'projects/*/scenes.json' | cut -d/ -f2 | sort -u)
+          fi
+          echo "projects=$(echo $list)" >> "$GITHUB_OUTPUT"
+          echo "Making: $list"
+
+      - name: Make the videos
+        env:
+          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
+        run: |
+          for p in ${{ steps.pick.outputs.projects }}; do
+            python tools/build.py "projects/$p"
+          done
+
+      - name: Publish as a download (Releases page)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for p in ${{ steps.pick.outputs.projects }}; do
+            o="projects/$p/output"
+            gh release create "$p-run${{ github.run_number }}" \
+              "$o/video.mp4" "$o/thumbnail.jpg" "$o/captions.srt" "$o/youtube.txt" \
+              --title "$p (run ${{ github.run_number }})" --notes-file "$o/youtube.txt"
+          done
+
+      - name: Backup copy
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos
+          path: projects/*/output/
+          if-no-files-found: ignore

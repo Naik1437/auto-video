@@ -1,0 +1,232 @@
+"""Turn projects/<name>/scenes.json into a finished YouTube video.
+
+Steps: Hindi voice per scene (edge-tts) -> one AI picture per scene (Pollinations)
+-> slow-zoom clip per scene timed to its voice -> join -> soft music -> captions,
+thumbnail and YouTube text.
+
+Usage: python tools/build.py projects/safed-sagar [--offline]
+--offline makes placeholder voice and pictures, to test the editing on a computer
+with no internet.
+"""
+import asyncio
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+import urllib.parse
+
+FPS = 30
+W, H = 1920, 1080
+ZOOM = 0.10  # how far each picture zooms (10%)
+
+
+def run(cmd):
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+def duration(path):
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=nw=1:nk=1", str(path)],
+        check=True, capture_output=True, text=True).stdout
+    return float(out.strip())
+
+
+# ---------- voice ----------
+async def _tts(text, voice, rate, out):
+    import edge_tts
+    await edge_tts.Communicate(text, voice, rate=rate).save(str(out))
+
+
+def make_voice(text, voice, rate, out, offline):
+    if out.exists() and out.stat().st_size > 1000:
+        return
+    if offline:
+        secs = max(1.2, len(text.split()) * 0.42)
+        run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"sine=f=220:d={secs}",
+             "-af", "volume=0.2", "-ar", "48000", "-ac", "2", str(out)])
+        return
+    for attempt in range(5):
+        try:
+            asyncio.run(_tts(text, voice, rate, out))
+            if out.exists() and out.stat().st_size > 1000:
+                return
+        except Exception as e:  # network hiccup: wait and retry
+            print(f"  voice retry {attempt + 1}: {e}", flush=True)
+        time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"Voice failed for: {text}")
+
+
+# ---------- pictures ----------
+def fit_picture(src, dst):
+    from PIL import Image
+    im = Image.open(src).convert("RGB")
+    scale = max(W / im.width, H / im.height)
+    im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+    left, top = (im.width - W) // 2, (im.height - H) // 2
+    im.crop((left, top, left + W, top + H)).save(dst, quality=93)
+
+
+def make_picture(prompt, seed, out, offline, token):
+    if out.exists() and out.stat().st_size > 5000:
+        return True
+    if offline:
+        from PIL import Image, ImageDraw
+        im = Image.new("RGB", (W, H), (200 + seed % 40, 180, 140))
+        d = ImageDraw.Draw(im)
+        for i in range(0, W, 120):
+            d.line([(i, 0), (i + 400, H)], fill=(120, 90, 60), width=6)
+        im.save(out, quality=90)
+        return True
+    import requests
+    url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt) +
+           f"?width={W}&height={H}&seed={seed}&model=flux&nologo=true")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    for attempt in range(6):
+        try:
+            r = requests.get(url, headers=headers, timeout=240)
+            if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
+                tmp = out.with_suffix(".raw")
+                tmp.write_bytes(r.content)
+                fit_picture(tmp, out)
+                tmp.unlink()
+                return True
+            print(f"  picture HTTP {r.status_code}, retry {attempt + 1}", flush=True)
+        except Exception as e:
+            print(f"  picture retry {attempt + 1}: {e}", flush=True)
+        time.sleep(20 * (attempt + 1))
+    return False
+
+
+# ---------- editing ----------
+def make_clip(img, audio, secs, zoom_in, out):
+    frames = max(1, round(secs * FPS))
+    z = (f"1+{ZOOM}*on/{frames}") if zoom_in else (f"{1 + ZOOM}-{ZOOM}*on/{frames}")
+    vf = (f"scale={W * 3 // 2}:{H * 3 // 2},"
+          f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+          f":d={frames}:s={W}x{H}:fps={FPS},format=yuv420p")
+    run(["ffmpeg", "-y", "-i", str(img), "-i", str(audio),
+         "-vf", vf, "-af", "apad", "-t", f"{frames / FPS:.3f}",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+         "-video_track_timescale", "30000", str(out)])
+
+
+def srt_time(t):
+    ms = round(t * 1000)
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def make_thumbnail(img, text, fallback, out):
+    from PIL import Image, ImageDraw, ImageFont, features
+    im = Image.open(img).convert("RGB").resize((1280, 720))
+    d = ImageDraw.Draw(im)
+    hindi_font = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
+    if features.check("raqm") and os.path.exists(hindi_font):
+        font = ImageFont.truetype(hindi_font, 120, layout_engine=ImageFont.Layout.RAQM)
+    else:  # no Hindi text shaping available: use the English line
+        text = fallback
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 120)
+    box = d.textbbox((0, 0), text, font=font, stroke_width=10)
+    x = (1280 - (box[2] - box[0])) // 2
+    d.rectangle([0, 520, 1280, 720], fill=(0, 0, 0))
+    d.text((x, 540), text, font=font, fill=(255, 214, 0), stroke_width=10, stroke_fill=(0, 0, 0))
+    im.save(out, quality=92)
+
+
+def main():
+    project = pathlib.Path(sys.argv[1])
+    offline = "--offline" in sys.argv
+    token = os.environ.get("POLLINATIONS_TOKEN", "").strip()
+    cfg = json.loads((project / "scenes.json").read_text(encoding="utf-8"))
+    scenes = cfg["scenes"]
+    work = project / "work"
+    out_dir = project / "output"
+    for p in (work / "voice", work / "pics", work / "clips", out_dir):
+        p.mkdir(parents=True, exist_ok=True)
+
+    print(f"{len(scenes)} scenes", flush=True)
+
+    # 1. voices (fast) -> exact length of every scene
+    lengths = []
+    for i, s in enumerate(scenes):
+        a = work / "voice" / f"{i:03}.mp3"
+        make_voice(s["text"], cfg["voice"], cfg.get("rate", "+0%"), a, offline)
+        lengths.append(duration(a) + cfg.get("pause_sec", 0.35))
+        print(f"voice {i + 1}/{len(scenes)}  {lengths[-1]:.1f}s", flush=True)
+    print(f"Total length: {sum(lengths) / 60:.1f} min", flush=True)
+
+    # 2. pictures (slow: free service allows ~1 picture per 15 s without a token)
+    last_good = None
+    for i, s in enumerate(scenes):
+        img = work / "pics" / f"{i:03}.jpg"
+        prompt = f"{s['prompt']}, {cfg['style']}"
+        t0 = time.time()
+        if make_picture(prompt, cfg.get("seed", 42) + i, img, offline, token):
+            last_good = img
+        elif last_good:  # keep the video going with the previous picture
+            img.write_bytes(last_good.read_bytes())
+            print(f"  picture {i + 1} failed, reusing previous", flush=True)
+        else:
+            raise RuntimeError("First picture failed; Pollinations may be down.")
+        print(f"picture {i + 1}/{len(scenes)}", flush=True)
+        if not offline:
+            time.sleep(max(0, (3 if token else 16) - (time.time() - t0)))
+
+    # 3. one zoom clip per scene, timed to its voice
+    for i in range(len(scenes)):
+        c = work / "clips" / f"{i:03}.mp4"
+        make_clip(work / "pics" / f"{i:03}.jpg", work / "voice" / f"{i:03}.mp3",
+                  lengths[i], i % 2 == 0, c)
+        print(f"clip {i + 1}/{len(scenes)}", flush=True)
+
+    # 4. join clips
+    lst = work / "clips.txt"
+    lst.write_text("".join(f"file 'clips/{i:03}.mp4'\n" for i in range(len(scenes))))
+    body = work / "body.mp4"
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(body)])
+    total = duration(body)
+
+    # 5. soft background music under the voice
+    music_file = next((p for p in [project / "music.mp3", pathlib.Path("assets/music.mp3")]
+                       if p.exists()), None)
+    final = out_dir / "video.mp4"
+    if music_file:
+        music_in = ["-stream_loop", "-1", "-i", str(music_file)]
+        mvol = 0.10
+    else:  # gentle synth pad, made on the spot (no copyright)
+        pad = ("0.30*sin(2*PI*110*t)+0.22*sin(2*PI*164.81*t)+0.18*sin(2*PI*220*t)"
+               "+0.10*sin(2*PI*329.63*t)")
+        music_in = ["-f", "lavfi", "-i",
+                    f"aevalsrc='({pad})*(0.75+0.25*sin(2*PI*0.07*t))':s=48000:c=stereo:d={total + 1}"]
+        mvol = 0.05
+    run(["ffmpeg", "-y", "-i", str(body), *music_in, "-filter_complex",
+         f"[1:a]lowpass=f=1200,volume={mvol},afade=t=in:d=3,"
+         f"afade=t=out:st={max(0, total - 4):.2f}:d=4[m];"
+         f"[0:a][m]amix=inputs=2:duration=first:normalize=0[a]",
+         "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+         "-movflags", "+faststart", str(final)])
+
+    # 6. captions file (upload to YouTube as subtitles)
+    t, lines = 0.0, []
+    for i, (s, L) in enumerate(zip(scenes, lengths)):
+        lines.append(f"{i + 1}\n{srt_time(t)} --> {srt_time(t + L - 0.1)}\n{s['text']}\n")
+        t += L
+    (out_dir / "captions.srt").write_text("\n".join(lines), encoding="utf-8")
+
+    # 7. thumbnail + YouTube text
+    n = min(max(cfg.get("thumbnail_scene", 1), 1), len(scenes)) - 1
+    make_thumbnail(work / "pics" / f"{n:03}.jpg", cfg.get("thumbnail_text", ""),
+                   cfg.get("thumbnail_text_fallback", cfg.get("thumbnail_text", "")),
+                   out_dir / "thumbnail.jpg")
+    (out_dir / "youtube.txt").write_text(
+        f"TITLE:\n{cfg['title']}\n\nDESCRIPTION:\n{cfg.get('description', '')}\n\n"
+        f"TAGS:\n{', '.join(cfg.get('tags', []))}\n", encoding="utf-8")
+
+    print(f"DONE: {final}  ({total / 60:.1f} min)", flush=True)
+
+
+if __name__ == "__main__":
+    main()
