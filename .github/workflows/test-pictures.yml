@@ -1,0 +1,17 @@
+name: Test pictures
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          mkdir pics
+          for i in 1 2 3; do
+            p="a%20fighter%20jet%20over%20snowy%20mountains%2C%20hand-drawn%20cartoon%20illustration%2C%20warm%20muted%20colors"
+            curl -s -m 240 -o pics/$i.jpg -w "pic $i: http=%{http_code} type=%{content_type} size=%{size_download} time=%{time_total}s\n" \
+              "https://image.pollinations.ai/prompt/$p?width=1920&height=1080&seed=$i&model=flux&nologo=true"
+            sleep 16
+          done
+      - uses: actions/upload-artifact@v4
+        with: {name: pics, path: pics}
