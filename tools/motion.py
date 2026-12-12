@@ -266,3 +266,32 @@ def render(img_path, depth, audio, secs, scene_no, prompt, out, prev_frame=None,
         raise RuntimeError(f"encode failed for {out}")
     print(f"  motion={motion_obj} effects={overlay} sound={sfx}", flush=True)
     return last
+
+
+def render_ai_clip(anim, audio, secs, prompt, out, fps=30, w=1920, h=1080):
+    """Use a real AI-animated clip (from Kaggle) for this scene, timed to the voice."""
+    _, _, sfx = plan(prompt)
+    src = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                "-of", "default=nw=1:nk=1", str(anim)],
+                               check=True, capture_output=True, text=True).stdout)
+    n = max(2, round(secs * fps))
+    f = (n / fps) / src
+    if f <= 1.8:
+        vf = f"[0:v]setpts=PTS*{max(f, 0.6):.4f}"
+    else:  # very long line: play forward then backward, then slow to fit
+        vf = f"[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0,setpts=PTS*{f / 2:.4f}"
+    vf += f",scale={w}:{h}:flags=lanczos,fps={fps},format=yuv420p[v]"
+    cmd = ["ffmpeg", "-y", "-i", str(anim), "-i", str(audio)]
+    if sfx:
+        sfx_file = out.with_suffix(".sfx.wav")
+        make_sfx(sfx, n / fps, sfx_file)
+        cmd += ["-i", str(sfx_file), "-filter_complex",
+                vf + ";[1:a]apad[vo];[2:a]volume=0.55[s];[vo][s]amix=inputs=2:duration=first:normalize=0[a]",
+                "-map", "[v]", "-map", "[a]"]
+    else:
+        cmd += ["-filter_complex", vf + ";[1:a]apad[a]", "-map", "[v]", "-map", "[a]"]
+    cmd += ["-t", f"{n / fps:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+            "-video_track_timescale", "30000", str(out)]
+    subprocess.run(cmd, check=True, capture_output=True)
+    print(f"  AI-animated clip used, sound={sfx}", flush=True)

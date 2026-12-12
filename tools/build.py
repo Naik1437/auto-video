@@ -268,6 +268,12 @@ def main():
         c = work / "clips" / f"{i:03}.mp4"
         pic, aud = work / "pics" / f"{i:03}.jpg", work / "voice" / f"{i:03}.{ext}"
         try:
+            anim = work / "anim" / "clips" / f"{i:03}.mp4"
+            if anim.exists() and use_3d:
+                motion.render_ai_clip(anim, aud, lengths[i], scenes[i]["prompt"], c, FPS)
+                prev = None
+                print(f"clip {i + 1}/{len(scenes)}", flush=True)
+                continue
             if not use_3d:
                 raise RuntimeError("offline")
             d = depth_camera.depth_map(pic, W, H) if not os.environ.get("TEST_3D") else None

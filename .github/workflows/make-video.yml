@@ -105,6 +105,18 @@ jobs:
           pattern: pics-*
           path: projects
           merge-multiple: true
+      - name: Get AI-animated clips (if made on Kaggle)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for p in ${{ needs.pick.outputs.projects }}; do
+            if gh release download "anim-$p" -p anim.zip -D /tmp/anim-$p 2>/dev/null; then
+              mkdir -p projects/$p/work/anim && unzip -q -o /tmp/anim-$p/anim.zip -d projects/$p/work/anim
+              echo "$p: $(ls projects/$p/work/anim/clips | wc -l) AI clips"
+            else
+              echo "$p: no AI clips, using motion graphics"
+            fi
+          done
       - name: Reuse voice made before
         uses: actions/cache/restore@v4
         with:
