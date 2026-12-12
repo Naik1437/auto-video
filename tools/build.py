@@ -171,8 +171,8 @@ def main():
     if limit:
         scenes = scenes[:limit]
         cfg["thumbnail_scene"] = 1
-    if cfg.get("voice_engine") == "gemini" and not offline and not limit and not os.environ.get("GEMINI_API_KEY"):
-        raise SystemExit("GEMINI_API_KEY secret is missing: add it in GitHub Settings -> Secrets -> Actions.")
+    if cfg.get("voice_engine") == "gemini" and not offline and not os.environ.get("GEMINI_API_KEY"):
+        print("WARNING: GEMINI_API_KEY secret is missing, using the basic voice for now.", flush=True)
     work = project / "work"
     out_dir = project / "output"
     for p in (work / "voice", work / "pics", work / "clips", out_dir):
@@ -203,8 +203,15 @@ def main():
         img = work / "pics" / f"{i:03}.jpg"
         prompt = f"{s['prompt']}, {cfg['style']}"
         t0 = time.time()
+        import hashlib
+        cache = work / "piccache" / (hashlib.sha1(f"{prompt}|{cfg.get('seed', 42) + i}".encode()).hexdigest()[:16] + ".jpg")
+        cache.parent.mkdir(exist_ok=True)
+        if cache.exists() and not img.exists():
+            img.write_bytes(cache.read_bytes())
         if make_picture(prompt, cfg.get("seed", 42) + i, img, offline, token):
             last_good = img
+            if not cache.exists():
+                cache.write_bytes(img.read_bytes())
         elif last_good:  # keep the video going with the previous picture
             img.write_bytes(last_good.read_bytes())
             print(f"  picture {i + 1} failed, reusing previous", flush=True)

@@ -41,6 +41,13 @@ jobs:
           key: hf-models-v2
           restore-keys: hf-
 
+      - name: Reuse pictures made before
+        uses: actions/cache@v4
+        with:
+          path: projects/*/work/piccache
+          key: pics-v1-${{ github.run_id }}
+          restore-keys: pics-v1-
+
       - name: Pick which videos to make
         id: pick
         run: |
