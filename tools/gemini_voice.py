@@ -176,21 +176,51 @@ def narrate(key, scenes, voice, style, work, chunk_scenes=56):
         except Exception as e:
             print(f"  listening alignment failed ({e}); using pauses", flush=True)
             heard = [None] * (len(idx) - 1)
-        # Fallback guesses by text length for any line the listener missed.
+        # Keep only listening results that make sense, fill the rest by text length
+        # between trusted points, then tidy every cut to the nearest real pause.
+        n = len(idx)
         lens = [len(scenes[i]["text"]) + 8 for i in idx]
-        cum, s = [], 0
-        for L in lens:
-            s += L
-            cum.append(s / sum(lens) * total)
+        rate = total / sum(lens)
+        # Largest chain of listening results where every gap has a believable length.
+        pts = [(0, 0.0)] + [(k, heard[k - 1]) for k in range(1, n) if heard[k - 1] is not None] + [(n, total)]
+
+        def ok(a, b, loose=False):
+            (ka, ta), (kb, tb) = a, b
+            expect = sum(lens[ka:kb]) * rate
+            return tb - ta > 0.3 and (loose or 0.35 * expect <= tb - ta <= 3.0 * expect)
+
+        best = [None] * len(pts)  # (chain length, previous index)
+        best[0] = (1, -1)
+        for j in range(1, len(pts)):
+            loose = j == len(pts) - 1
+            for i in range(j):
+                if best[i] and ok(pts[i], pts[j], loose) and (best[j] is None or best[i][0] + 1 > best[j][0]):
+                    best[j] = (best[i][0] + 1, i)
+        anchors, j = {}, len(pts) - 1
+        while j >= 0 and best[j]:
+            anchors[pts[j][0]] = pts[j][1]
+            j = best[j][1]
+        anchors.setdefault(0, 0.0)
+        anchors[n] = total
+        keys = sorted(anchors)
+        starts = [0.0] * (n + 1)
+        trusted = [False] * (n + 1)
+        for a_k, b_k in zip(keys, keys[1:]):
+            ta, tb = anchors[a_k], anchors[b_k]
+            span = sum(lens[a_k:b_k])
+            acc = 0
+            for k in range(a_k, b_k):
+                starts[k] = ta + (tb - ta) * acc / span
+                acc += lens[k]
+            trusted[a_k] = True
+        starts[n] = total
+        print(f"  trusted {sum(trusted[1:n])}/{n - 1} line starts, filled the rest", flush=True)
         cuts, prev = [0.0], 0.0
-        for k, guess in enumerate(cum[:-1]):
-            if heard[k] is not None and heard[k] > prev + 0.2:
-                guess, window = heard[k], 0.45   # trust the listener; only tidy to a pause
-            else:
-                window = 1.5
-            hi = guess + (0.1 if window < 1 else window)  # never cut after the line has started
-            near = [p for p in pauses if prev + 0.2 < p < total - 0.2 and guess - window < p < hi]
-            cut = min(near, key=lambda p: abs(p - guess)) if near else max(guess - 0.05, prev + 0.2)
+        for k in range(1, n):
+            guess = starts[k]
+            lo, hi = (guess - 0.45, guess + 0.1) if trusted[k] else (guess - 1.2, guess + 1.2)
+            near = [p for p in pauses if prev + 0.3 < p < total - 0.2 and lo < p < hi]
+            cut = min(near, key=lambda p: abs(p - guess)) if near else max(guess - 0.05, prev + 0.3)
             cuts.append(cut)
             prev = cut
         cuts.append(total)
