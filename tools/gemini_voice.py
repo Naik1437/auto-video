@@ -51,7 +51,10 @@ def _save_audio(part, out_wav):
 
 
 def tts_chunk(key, models, text, voice, style, out_wav):
-    resp_file = out_wav.with_suffix(".json")
+    import hashlib
+    h = hashlib.sha1(f"{voice}|{style}|{text}".encode()).hexdigest()[:16]
+    resp_file = out_wav.parent / "voicecache" / f"{h}.json"
+    resp_file.parent.mkdir(exist_ok=True)
     if resp_file.exists():  # never pay twice for the same audio
         _save_audio(json.loads(resp_file.read_text()), out_wav)
         return
@@ -107,6 +110,47 @@ def duration(path):
     return float(out)
 
 
+def _norm(t):
+    return re.sub(r"[^\w]", "", t.lower().replace("\u093c", ""))  # drop spaces, punctuation, nukta
+
+
+_WHISPER = None
+
+
+def align(wav, texts):
+    """Exact scene boundaries: Whisper hears the narration word by word, and the words
+    are matched back to the script lines. Returns the start time of every line after the first."""
+    global _WHISPER
+    from difflib import SequenceMatcher
+    from faster_whisper import WhisperModel
+    if _WHISPER is None:
+        _WHISPER = WhisperModel("small", device="cpu", compute_type="int8")
+    segs, _ = _WHISPER.transcribe(str(wav), language="hi", word_timestamps=True, beam_size=1,
+                                  vad_filter=False)
+    heard, times = "", []
+    for seg in segs:
+        for w in seg.words:
+            n = _norm(w.word)
+            heard += n
+            times += [(w.start, w.end)] * len(n)
+    script, starts = "", []
+    for t in texts:
+        starts.append(len(script))
+        script += _norm(t)
+    sm = SequenceMatcher(None, script, heard, autojunk=False)
+    pos = {}
+    for a, b, size in sm.get_matching_blocks():
+        for k in range(size):
+            pos[a + k] = b + k
+    keys = sorted(pos)
+    out = []
+    for st in starts[1:]:
+        nxt = next((k for k in keys if k >= st), None)  # first heard char of this line
+        out.append(times[pos[nxt]][0] if nxt is not None else None)
+    print(f"  aligned {sum(x is not None for x in out)}/{len(out)} line starts by listening", flush=True)
+    return out
+
+
 def narrate(key, scenes, voice, style, work, chunk_scenes=56):
     """Writes work/voice/NNN.wav for every scene. Returns nothing."""
     models = pick_model(key)
@@ -123,7 +167,12 @@ def narrate(key, scenes, voice, style, work, chunk_scenes=56):
             tts_chunk(key, models, text, voice, style, chunk)
         total = duration(chunk)
         pauses = silences(chunk)
-        # Expected scene ends by text length, then snapped to the nearest real pause.
+        try:
+            heard = align(chunk, [scenes[i]["text"] for i in idx])
+        except Exception as e:
+            print(f"  listening alignment failed ({e}); using pauses", flush=True)
+            heard = [None] * (len(idx) - 1)
+        # Fallback guesses by text length for any line the listener missed.
         lens = [len(scenes[i]["text"]) + 8 for i in idx]
         cum, s = [], 0
         for L in lens:
@@ -131,8 +180,13 @@ def narrate(key, scenes, voice, style, work, chunk_scenes=56):
             cum.append(s / sum(lens) * total)
         cuts, prev = [0.0], 0.0
         for k, guess in enumerate(cum[:-1]):
-            near = [p for p in pauses if prev + 0.4 < p < total - 0.4 and abs(p - guess) < 1.5]
-            cut = min(near, key=lambda p: abs(p - guess)) if near else max(guess, prev + 0.4)
+            if heard[k] is not None and heard[k] > prev + 0.2:
+                guess, window = heard[k], 0.45   # trust the listener; only tidy to a pause
+            else:
+                window = 1.5
+            hi = guess + (0.1 if window < 1 else window)  # never cut after the line has started
+            near = [p for p in pauses if prev + 0.2 < p < total - 0.2 and guess - window < p < hi]
+            cut = min(near, key=lambda p: abs(p - guess)) if near else max(guess - 0.05, prev + 0.2)
             cuts.append(cut)
             prev = cut
         cuts.append(total)

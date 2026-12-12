@@ -466,7 +466,7 @@
   }
  ],
  "gemini_voice": "Charon",
- "narration_style": "Read the following Hindi script aloud as a professional Hindi documentary narrator: deep, warm, confident male voice, natural pace, short dramatic pauses at moments of suspense. Read only the script lines:",
+ "narration_style": "Read the following Hindi script aloud as a professional Hindi documentary narrator: deep, warm, confident male voice, calm and measured pace, a short pause after every line, and dramatic pauses at moments of suspense. Read only the script lines:",
  "voice_engine": "gemini",
  "candidates": 3
 }
