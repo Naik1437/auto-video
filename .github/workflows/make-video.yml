@@ -108,7 +108,7 @@ jobs:
       - name: Reuse voice made before
         uses: actions/cache/restore@v4
         with:
-          path: projects/*/work/voice/voicecache
+          path: projects/*/work/voicecache
           key: voice-v1-${{ github.run_id }}
           restore-keys: voice-v1-
       - name: Make the videos
@@ -129,7 +129,7 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: projects/*/work/voice/voicecache
+          path: projects/*/work/voicecache
           key: voice-v1-${{ github.run_id }}
       - name: Publish as a download (Releases page)
         env:

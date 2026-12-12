@@ -125,7 +125,11 @@ def align(wav, texts):
     from faster_whisper import WhisperModel
     if _WHISPER is None:
         _WHISPER = WhisperModel("small", device="cpu", compute_type="int8")
-    segs, _ = _WHISPER.transcribe(str(wav), language="hi", word_timestamps=True, beam_size=1,
+    import numpy as np
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), "-f", "s16le", "-ac", "1",
+                          "-ar", "16000", "-"], check=True, capture_output=True).stdout
+    audio = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768.0  # skip PyAV entirely
+    segs, _ = _WHISPER.transcribe(audio, language="hi", word_timestamps=True, beam_size=1,
                                   vad_filter=False)
     heard, times = "", []
     for seg in segs:
