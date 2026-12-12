@@ -262,6 +262,8 @@ def main():
     use_3d = not offline or os.environ.get("TEST_3D")
     if use_3d:
         import depth_camera
+        import motion
+    prev = None
     for i in range(len(scenes)):
         c = work / "clips" / f"{i:03}.mp4"
         pic, aud = work / "pics" / f"{i:03}.jpg", work / "voice" / f"{i:03}.{ext}"
@@ -272,11 +274,12 @@ def main():
             if d is None:  # offline test: fake depth (bottom of picture = near)
                 import numpy as np
                 d = np.tile(np.linspace(0, 1, H, dtype=np.float32)[:, None], (1, W))
-            depth_camera.render(pic, d, aud, lengths[i], i, c, FPS)
+            prev = motion.render(pic, d, aud, lengths[i], i, scenes[i]["prompt"], c, prev, FPS)
         except Exception as e:
             if use_3d:
-                print(f"  3D move failed on scene {i + 1} ({e}); using zoom", flush=True)
+                print(f"  motion failed on scene {i + 1} ({e}); using zoom", flush=True)
             make_clip(pic, aud, lengths[i], i % 2 == 0, c)
+            prev = None
         print(f"clip {i + 1}/{len(scenes)}", flush=True)
 
     # 4. join clips

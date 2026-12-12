@@ -94,6 +94,46 @@ def tts_chunk(key, models, text, voice, style, out_wav):
     raise RuntimeError("Gemini voice failed on every model (daily free limit reached?)")
 
 
+def tts_styled(key, model, lines, voice, out_wav):
+    """Gemini 3.8+ Interactions API: every line carries its own emotion (speech_metadata)."""
+    import hashlib
+    sig = json.dumps(lines, ensure_ascii=False) + voice + model
+    resp_file = out_wav.parent / "voicecache" / (hashlib.sha1(sig.encode()).hexdigest()[:16] + ".json")
+    resp_file.parent.mkdir(exist_ok=True)
+    if resp_file.exists():
+        _save_audio(json.loads(resp_file.read_text()), out_wav)
+        return True
+    body = {
+        "model": model,
+        "input": [{"type": "user_input", "content": [{
+            "type": "text", "text": text,
+            "annotations": [{"type": "speech_metadata", "style": style}]}]} for text, style in lines],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": voice}]},
+    }
+    req = urllib.request.Request(f"{API}/interactions", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": key})
+    try:
+        with urllib.request.urlopen(req, timeout=900) as r:
+            data = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        print(f"  styled voice {model}: HTTP {e.code} {e.read().decode(errors='ignore')[:300]}", flush=True)
+        return False
+    except Exception as e:
+        print(f"  styled voice {model}: {e}", flush=True)
+        return False
+    audio = [c for st in data.get("steps", []) if st.get("type") == "model_output"
+             for c in st.get("content", []) if c.get("type") == "audio"]
+    if not audio:
+        print(f"  styled voice {model}: no audio in reply {str(data)[:200]}", flush=True)
+        return False
+    part = {"data": audio[-1]["data"], "mimeType": audio[-1].get("mime_type", "audio/wav")}
+    resp_file.write_text(json.dumps(part))
+    _save_audio(part, out_wav)
+    time.sleep(65)
+    return True
+
+
 def silences(wav):
     """Midpoints of pauses in the narration."""
     err = subprocess.run(["ffmpeg", "-i", str(wav), "-af", "silencedetect=noise=-38dB:d=0.12",
@@ -168,7 +208,22 @@ def narrate(key, scenes, voice, style, work, chunk_scenes=56):
         if not chunk.exists():
             text = "\n".join(scenes[i]["text"] for i in idx)
             print(f"Gemini voice part {g_no + 1}/{len(groups)} ({len(idx)} scenes)", flush=True)
-            tts_chunk(key, models, text, voice, style, chunk)
+            done = False
+            if all("emotion" in scenes[i] for i in idx):
+                lines = [(scenes[i].get("tag", "") + scenes[i]["text"] + " " +
+                          scenes[i].get("pause_after", "<short pause>"), scenes[i]["emotion"]) for i in idx]
+                for m in [x for x in models if "3.8" in x or "4" in x.split("-")[1][:1]]:
+                    if tts_styled(key, m, lines, voice, chunk):
+                        expect = len(text) * 0.08  # rough seconds for this much Hindi
+                        got = duration(chunk)
+                        if got > 0.6 * expect:
+                            print(f"  emotional voice from {m}: {got:.0f}s", flush=True)
+                            done = True
+                            break
+                        print(f"  styled reply too short ({got:.0f}s of ~{expect:.0f}s); not using it", flush=True)
+                        chunk.unlink()
+            if not done:
+                tts_chunk(key, models, text, voice, style, chunk)
         total = duration(chunk)
         pauses = silences(chunk)
         try:

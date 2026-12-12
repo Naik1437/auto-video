@@ -22,447 +22,567 @@
  "scenes": [
   {
    "text": "27 मई 1999. सुबह का वक़्त.",
-   "prompt": "sunrise over snowy Himalayan mountain peaks, golden morning light, wide landscape"
+   "prompt": "sunrise over snowy Himalayan mountain peaks, golden morning light, wide landscape",
+   "emotion": "calm and atmospheric, setting the scene"
   },
   {
    "text": "लद्दाख के बटालिक सेक्टर के ऊपर एक MiG-27 उड़ रहा है.",
-   "prompt": "a grey fighter jet flying low over snowy Himalayan mountains"
+   "prompt": "a grey fighter jet flying low over snowy Himalayan mountains",
+   "emotion": "calm and atmospheric, setting the scene"
   },
   {
    "text": "अचानक… इंजन बंद.",
-   "prompt": "close-up of a pilot in a white helmet inside a fighter jet cockpit, red warning lights flashing, shocked face"
+   "prompt": "close-up of a pilot in a white helmet inside a fighter jet cockpit, red warning lights flashing, shocked face",
+   "emotion": "sudden alarm, urgent"
   },
   {
    "text": "पायलट के पास बस कुछ सेकंड हैं.",
-   "prompt": "close-up of a worried pilot in a white helmet in a cockpit, sweat drops on his face"
+   "prompt": "close-up of a worried pilot in a white helmet in a cockpit, sweat drops on his face",
+   "emotion": "tense and breathless"
   },
   {
    "text": "वो eject करता है — और सीधा दुश्मन के इलाक़े में गिरता है.",
-   "prompt": "a pilot hanging from a white parachute descending over rocky snowy mountains"
+   "prompt": "a pilot hanging from a white parachute descending over rocky snowy mountains",
+   "emotion": "dramatic and fast"
   },
   {
    "text": "उसका साथी, एक MiG-21 पायलट, उसे ढूँढने के लिए नीचे आता है…",
-   "prompt": "a second grey fighter jet flying low between snowy mountains, searching"
+   "prompt": "a second grey fighter jet flying low between snowy mountains, searching",
+   "emotion": "tense, slowing down"
   },
   {
    "text": "और फिर — एक मिसाइल.",
-   "prompt": "a missile with a white smoke trail rising from a rocky mountain ridge into the sky"
+   "prompt": "a missile with a white smoke trail rising from a rocky mountain ridge into the sky",
+   "emotion": "shocked, hushed",
+   "tag": "<gasp> ",
+   "pause_after": "<long pause>"
   },
   {
    "text": "ये कहानी है Operation Safed Sagar की — दुनिया की सबसे ऊँची हवाई जंग की.",
-   "prompt": "three grey fighter jets flying high above clouds and snowy mountain peaks, epic view"
+   "prompt": "three grey fighter jets flying high above clouds and snowy mountain peaks, epic view",
+   "emotion": "epic and grand"
   },
   {
    "text": "Netflix ने इस पर पूरी सीरीज़ बनाई है,",
-   "prompt": "a young man sitting on a sofa watching a fighter jet movie on a big TV in a living room"
+   "prompt": "a young man sitting on a sofa watching a fighter jet movie on a big TV in a living room",
+   "emotion": "friendly and conversational"
   },
   {
    "text": "लेकिन आज हम जानेंगे इसके पीछे की असली कहानी.",
-   "prompt": "a young man reading an old history book about fighter jets at a desk, curious expression"
+   "prompt": "a young man reading an old history book about fighter jets at a desk, curious expression",
+   "emotion": "friendly and conversational"
   },
   {
    "text": "और आख़िर तक ज़रूर देखना,",
-   "prompt": "a friendly young man smiling and pointing at the camera"
+   "prompt": "a friendly young man smiling and pointing at the camera",
+   "emotion": "playful, teasing"
   },
   {
    "text": "क्योंकि एक अदृश्य laser इस पूरी जंग का रुख़ बदलने वाला था.",
-   "prompt": "a thin green laser beam shining down from the sky onto a mountain top at dusk"
+   "prompt": "a thin green laser beam shining down from the sky onto a mountain top at dusk",
+   "emotion": "mysterious, low voice"
   },
   {
    "text": "अगस्त 2026 में Netflix पर आई 'Operation Safed Sagar'.",
-   "prompt": "a young man holding a TV remote, excited, the TV shows fighter jets"
+   "prompt": "a young man holding a TV remote, excited, the TV shows fighter jets",
+   "emotion": "upbeat and informative"
   },
   {
    "text": "छह एपिसोड, सिद्धार्थ और जिमी शेरगिल जैसे कलाकार,",
-   "prompt": "a film set with movie cameras, studio lights and a director's chair in front of a fighter jet"
+   "prompt": "a film set with movie cameras, studio lights and a director's chair in front of a fighter jet",
+   "emotion": "upbeat and informative"
   },
   {
    "text": "और कहानी Indian Air Force के Golden Arrows Squadron की.",
-   "prompt": "Indian Air Force pilots in olive flight suits standing in a row in front of their fighter jets"
+   "prompt": "Indian Air Force pilots in olive flight suits standing in a row in front of their fighter jets",
+   "emotion": "upbeat and informative"
   },
   {
    "text": "ये इस साल भारत में सबसे ज़्यादा देखी गई सीरीज़ में से एक बन गई.",
-   "prompt": "a large crowd of people watching a big screen showing fighter jets, amazed faces"
+   "prompt": "a large crowd of people watching a big screen showing fighter jets, amazed faces",
+   "emotion": "upbeat and informative"
   },
   {
    "text": "लेकिन सवाल ये है — असल में हुआ क्या था?",
-   "prompt": "a young man thinking with his hand on his chin, puzzled expression"
+   "prompt": "a young man thinking with his hand on his chin, puzzled expression",
+   "emotion": "curious, questioning"
   },
   {
    "text": "चलिए 1999 में चलते हैं.",
-   "prompt": "an old wooden desk with a vintage radio and old photographs in a 1990s room, warm light"
+   "prompt": "an old wooden desk with a vintage radio and old photographs in a 1990s room, warm light",
+   "emotion": "storytelling, nostalgic"
   },
   {
    "text": "सर्दियों में कारगिल की चोटियों पर इतनी बर्फ़ पड़ती थी",
-   "prompt": "tall mountain peaks covered in heavy snow during a blizzard"
+   "prompt": "tall mountain peaks covered in heavy snow during a blizzard",
+   "emotion": "calm and descriptive"
   },
   {
    "text": "कि दोनों तरफ़ की सेनाएँ ऊँची posts छोड़कर नीचे आ जाती थीं.",
-   "prompt": "Indian soldiers in winter coats walking down a snowy mountain path"
+   "prompt": "Indian soldiers in winter coats walking down a snowy mountain path",
+   "emotion": "calm and descriptive"
   },
   {
    "text": "ये एक अनकहा नियम था.",
-   "prompt": "an empty army bunker on a snowy mountain top, quiet, nobody there"
+   "prompt": "an empty army bunker on a snowy mountain top, quiet, nobody there",
+   "emotion": "calm and descriptive"
   },
   {
    "text": "लेकिन उस साल… कोई नीचे नहीं आया.",
-   "prompt": "a dark snowy mountain ridge at night with shadowy figures standing on top"
+   "prompt": "a dark snowy mountain ridge at night with shadowy figures standing on top",
+   "emotion": "ominous and slow",
+   "pause_after": "<long pause>"
   },
   {
    "text": "पाकिस्तानी सेना के जवान, घुसपैठियों के भेष में,",
-   "prompt": "silhouettes of armed men in shawls climbing a snowy slope at night"
+   "prompt": "silhouettes of armed men in shawls climbing a snowy slope at night",
+   "emotion": "suspenseful, almost whispering",
+   "tag": "<whispers> "
   },
   {
    "text": "चुपचाप LoC पार करके भारत की तरफ़ की चोटियों पर बैठ गए.",
-   "prompt": "armed men building stone bunkers on a high snowy ridge at night"
+   "prompt": "armed men building stone bunkers on a high snowy ridge at night",
+   "emotion": "suspenseful, almost whispering"
   },
   {
    "text": "मई में जब चरवाहों ने ऊपर हलचल देखी,",
-   "prompt": "a shepherd with goats on a mountain slope looking up through binoculars, surprised"
+   "prompt": "a shepherd with goats on a mountain slope looking up through binoculars, surprised",
+   "emotion": "surprised"
   },
   {
    "text": "तब तक दुश्मन 15 से 18 हज़ार फ़ीट की ऊँचाई पर बंकर बना चुका था.",
-   "prompt": "stone bunkers with sandbags on a very high snowy mountain peak above the clouds"
+   "prompt": "stone bunkers with sandbags on a very high snowy mountain peak above the clouds",
+   "emotion": "serious and heavy"
   },
   {
    "text": "नीचे से ऊपर चढ़ना मतलब — सीधा गोलियों के सामने.",
-   "prompt": "Indian soldiers climbing a steep rocky slope, enemy bunkers high above them"
+   "prompt": "Indian soldiers climbing a steep rocky slope, enemy bunkers high above them",
+   "emotion": "tense"
   },
   {
    "text": "Army को मदद चाहिए थी.",
-   "prompt": "a worried Indian army officer looking at a map inside a tent"
+   "prompt": "a worried Indian army officer looking at a map inside a tent",
+   "emotion": "grave"
   },
   {
    "text": "आसमान से.",
-   "prompt": "an Indian army officer looking up at fighter jets flying in the sky"
+   "prompt": "an Indian army officer looking up at fighter jets flying in the sky",
+   "emotion": "hopeful and determined"
   },
   {
    "text": "26 मई 1999.",
-   "prompt": "grey fighter jets lined up on an airbase runway at dawn"
+   "prompt": "grey fighter jets lined up on an airbase runway at dawn",
+   "emotion": "determined and energetic"
   },
   {
    "text": "Indian Air Force ने शुरू किया Operation Safed Sagar.",
-   "prompt": "Indian Air Force pilots running toward their fighter jets on an airbase"
+   "prompt": "Indian Air Force pilots running toward their fighter jets on an airbase",
+   "emotion": "determined and energetic"
   },
   {
    "text": "लेकिन एक शर्त के साथ —",
-   "prompt": "a senior Indian Air Force officer raising one finger in a briefing room"
+   "prompt": "a senior Indian Air Force officer raising one finger in a briefing room",
+   "emotion": "determined and energetic"
   },
   {
    "text": "कोई भी विमान LoC पार नहीं करेगा.",
-   "prompt": "a pilot in a cockpit looking at a glowing red warning line on a screen"
+   "prompt": "a pilot in a cockpit looking at a glowing red warning line on a screen",
+   "emotion": "firm and serious"
   },
   {
    "text": "सोचिए, आपको दुश्मन पर हमला करना है,",
-   "prompt": "a grey fighter jet diving toward a rocky mountain ridge"
+   "prompt": "a grey fighter jet diving toward a rocky mountain ridge",
+   "emotion": "tense and thoughtful"
   },
   {
    "text": "पर आप उसके पीछे नहीं जा सकते.",
-   "prompt": "a grey fighter jet turning sharply away in the sky above mountains"
+   "prompt": "a grey fighter jet turning sharply away in the sky above mountains",
+   "emotion": "tense and thoughtful"
   },
   {
    "text": "पहाड़ों के बीच तंग घाटियाँ,",
-   "prompt": "a grey fighter jet flying through a very narrow valley between tall rocky cliffs"
+   "prompt": "a grey fighter jet flying through a very narrow valley between tall rocky cliffs",
+   "emotion": "tense and thoughtful"
   },
   {
    "text": "और एक ग़लत मोड़… सीमा पार.",
-   "prompt": "close-up of a pilot's gloved hands gripping the control stick in a cockpit, tense"
+   "prompt": "close-up of a pilot's gloved hands gripping the control stick in a cockpit, tense",
+   "emotion": "tense and thoughtful"
   },
   {
    "text": "और असली दुश्मन था — ऊँचाई.",
-   "prompt": "a tiny fighter jet flying beside gigantic snowy mountain peaks"
+   "prompt": "a tiny fighter jet flying beside gigantic snowy mountain peaks",
+   "emotion": "serious and explanatory"
   },
   {
    "text": "इतनी ऊँचाई पर हवा पतली होती है.",
-   "prompt": "a fighter jet flying very high in thin cold air above snowy peaks, ice crystals"
+   "prompt": "a fighter jet flying very high in thin cold air above snowy peaks, ice crystals",
+   "emotion": "serious and explanatory"
   },
   {
    "text": "jet के इंजन कम ताक़त देते हैं,",
-   "prompt": "close-up of a fighter jet engine exhaust with weak small flames"
+   "prompt": "close-up of a fighter jet engine exhaust with weak small flames",
+   "emotion": "serious and explanatory"
   },
   {
    "text": "और गिराया गया बम वैसे नहीं गिरता जैसे मैदान में गिरता है.",
-   "prompt": "a bomb falling past a small bunker on a mountainside, missing its target, dust"
+   "prompt": "a bomb falling past a small bunker on a mountainside, missing its target, dust",
+   "emotion": "serious and explanatory"
   },
   {
    "text": "Pilots की training नीचे की ऊँचाई के हिसाब से थी.",
-   "prompt": "fighter jets flying over flat green farmland"
+   "prompt": "fighter jets flying over flat green farmland",
+   "emotion": "concerned"
   },
   {
    "text": "यहाँ सब कुछ नया था.",
-   "prompt": "a pilot looking out of his cockpit at huge snowy mountains, worried"
+   "prompt": "a pilot looking out of his cockpit at huge snowy mountains, worried",
+   "emotion": "concerned"
   },
   {
    "text": "और दुश्मन के पास थी कंधे पर रखकर चलाई जाने वाली मिसाइल —",
-   "prompt": "a soldier hiding behind rocks holding a shoulder-fired missile launcher"
+   "prompt": "a soldier hiding behind rocks holding a shoulder-fired missile launcher",
+   "emotion": "ominous and low"
   },
   {
    "text": "Stinger.",
-   "prompt": "close-up of a shoulder-fired missile launcher aimed at the sky"
+   "prompt": "close-up of a shoulder-fired missile launcher aimed at the sky",
+   "emotion": "ominous and low"
   },
   {
    "text": "फिर आया 27 मई.",
-   "prompt": "dark storm clouds gathering over snowy mountains"
+   "prompt": "dark storm clouds gathering over snowy mountains",
+   "emotion": "tense, building up"
   },
   {
    "text": "Flight Lieutenant K. Nachiketa का MiG-27 बटालिक में हमला कर रहा था,",
-   "prompt": "a grey fighter jet firing rockets at a mountain valley"
+   "prompt": "a grey fighter jet firing rockets at a mountain valley",
+   "emotion": "urgent and dramatic"
   },
   {
    "text": "तभी इंजन ने धोखा दे दिया.",
-   "prompt": "a grey fighter jet trailing black smoke from its engine"
+   "prompt": "a grey fighter jet trailing black smoke from its engine",
+   "emotion": "urgent and dramatic"
   },
   {
    "text": "उन्हें eject करना पड़ा.",
-   "prompt": "a pilot ejecting from a fighter jet cockpit in his seat above the mountains"
+   "prompt": "a pilot ejecting from a fighter jet cockpit in his seat above the mountains",
+   "emotion": "urgent and dramatic"
   },
   {
    "text": "Squadron Leader Ajay Ahuja — Golden Arrows Squadron के Commanding Officer —",
-   "prompt": "a brave Indian Air Force pilot in a white helmet inside a cockpit, determined face"
+   "prompt": "a brave Indian Air Force pilot in a white helmet inside a cockpit, determined face",
+   "emotion": "admiring and tense"
   },
   {
    "text": "अपने साथी को खोजने के लिए उसी इलाक़े में चक्कर लगाते रहे.",
-   "prompt": "a grey fighter jet circling low over snowy mountains"
+   "prompt": "a grey fighter jet circling low over snowy mountains",
+   "emotion": "admiring and tense"
   },
   {
    "text": "वो जानते थे कि नीचे मिसाइलें हैं.",
-   "prompt": "soldiers with missile launchers hiding among rocks on a mountain ridge"
+   "prompt": "soldiers with missile launchers hiding among rocks on a mountain ridge",
+   "emotion": "admiring and tense"
   },
   {
    "text": "फिर भी वो रुके नहीं.",
-   "prompt": "close-up of a determined pilot's eyes through his helmet visor"
+   "prompt": "close-up of a determined pilot's eyes through his helmet visor",
+   "emotion": "admiring and tense"
   },
   {
    "text": "और फिर — एक मिसाइल ने उनका विमान गिरा दिया.",
-   "prompt": "a fighter jet hit by a missile far away in the sky, explosion and smoke"
+   "prompt": "a fighter jet hit by a missile far away in the sky, explosion and smoke",
+   "emotion": "shocked and dramatic",
+   "pause_after": "<long pause>"
   },
   {
    "text": "Ajay Ahuja शहीद हो गए.",
-   "prompt": "a pilot's white helmet resting on a rock next to a lit candle at sunset, solemn"
+   "prompt": "a pilot's white helmet resting on a rock next to a lit candle at sunset, solemn",
+   "emotion": "sad, solemn and slow",
+   "tag": "<sigh> ",
+   "pause_after": "<long pause>"
   },
   {
    "text": "उन्हें मरणोपरांत वीर चक्र से सम्मानित किया गया.",
-   "prompt": "a gold military medal on a dark velvet cushion, warm light"
+   "prompt": "a gold military medal on a dark velvet cushion, warm light",
+   "emotion": "proud but emotional"
   },
   {
    "text": "Nachiketa पकड़े गए,",
-   "prompt": "a pilot with raised hands surrounded by armed soldiers on a mountain"
+   "prompt": "a pilot with raised hands surrounded by armed soldiers on a mountain",
+   "emotion": "grave"
   },
   {
    "text": "और कुछ दिनों बाद उन्हें भारत लौटाया गया.",
-   "prompt": "a pilot walking through a border gate toward smiling Indian officers"
+   "prompt": "a pilot walking through a border gate toward smiling Indian officers",
+   "emotion": "relieved and warm"
   },
   {
    "text": "एक ही दिन में दो jets.",
-   "prompt": "two damaged fighter jet wrecks on a snowy mountainside, smoke"
+   "prompt": "two damaged fighter jet wrecks on a snowy mountainside, smoke",
+   "emotion": "heavy, questioning"
   },
   {
    "text": "अगले दिन एक Mi-17 हेलीकॉप्टर भी गिरा.",
-   "prompt": "a military helicopter trailing smoke over snowy mountains"
+   "prompt": "a military helicopter trailing smoke over snowy mountains",
+   "emotion": "heavy, questioning"
   },
   {
    "text": "Air Force के सामने बड़ा सवाल था —",
-   "prompt": "Indian Air Force officers sitting silently around a table, serious faces"
+   "prompt": "Indian Air Force officers sitting silently around a table, serious faces",
+   "emotion": "heavy, questioning"
   },
   {
    "text": "अब क्या?",
-   "prompt": "a senior officer staring at a big map on the wall, hand on his head, thinking"
+   "prompt": "a senior officer staring at a big map on the wall, hand on his head, thinking",
+   "emotion": "heavy, questioning",
+   "pause_after": "<long pause>"
   },
   {
    "text": "धीमे हेलीकॉप्टर हमलों से हटाए गए.",
-   "prompt": "military helicopters parked inside a hangar"
+   "prompt": "military helicopters parked inside a hangar",
+   "emotion": "thoughtful and explanatory"
   },
   {
    "text": "विमानों को मिसाइल की पहुँच से ऊपर उड़ाने का फ़ैसला हुआ.",
-   "prompt": "a fighter jet flying very high above the clouds over mountains"
+   "prompt": "a fighter jet flying very high above the clouds over mountains",
+   "emotion": "thoughtful and explanatory"
   },
   {
    "text": "लेकिन इतनी ऊँचाई से सामान्य बम गिराकर",
-   "prompt": "a fighter jet very high in the sky dropping a bomb, long fall"
+   "prompt": "a fighter jet very high in the sky dropping a bomb, long fall",
+   "emotion": "thoughtful and explanatory"
   },
   {
    "text": "एक छोटे-से बंकर को मारना…",
-   "prompt": "a tiny bunker on a huge snowy mountain seen from high above"
+   "prompt": "a tiny bunker on a huge snowy mountain seen from high above",
+   "emotion": "thoughtful and explanatory"
   },
   {
    "text": "लगभग नामुमकिन.",
-   "prompt": "a frustrated pilot shaking his head in a briefing room"
+   "prompt": "a frustrated pilot shaking his head in a briefing room",
+   "emotion": "thoughtful and explanatory"
   },
   {
    "text": "ज़रूरत थी ऐसे हथियार की",
-   "prompt": "engineers looking at blueprints spread on a table in a hangar"
+   "prompt": "engineers looking at blueprints spread on a table in a hangar",
+   "emotion": "curious, building intrigue"
   },
   {
    "text": "जो ख़ुद अपना निशाना ढूँढ ले.",
-   "prompt": "a guided bomb with fins on a stand in a hangar, glowing sensor nose"
+   "prompt": "a guided bomb with fins on a stand in a hangar, glowing sensor nose",
+   "emotion": "curious, building intrigue"
   },
   {
    "text": "यहाँ entry होती है Mirage 2000 की.",
-   "prompt": "a grey delta-wing fighter jet rolling out of a hangar, dramatic lighting"
+   "prompt": "a grey delta-wing fighter jet rolling out of a hangar, dramatic lighting",
+   "emotion": "excited and admiring"
   },
   {
    "text": "IAF की टीमों ने कुछ ही हफ़्तों में कमाल कर दिया —",
-   "prompt": "ground crew working at night on a grey delta-wing fighter jet under bright lamps"
+   "prompt": "ground crew working at night on a grey delta-wing fighter jet under bright lamps",
+   "emotion": "excited and admiring"
   },
   {
    "text": "Mirage पर नए Litening targeting pod लगाए गए,",
-   "prompt": "technicians fitting a long pod under the wing of a grey delta-wing fighter jet"
+   "prompt": "technicians fitting a long pod under the wing of a grey delta-wing fighter jet",
+   "emotion": "excited and admiring"
   },
   {
    "text": "और उसे Paveway laser-guided bomb गिराने लायक बनाया गया.",
-   "prompt": "ground crew loading a guided bomb under a grey delta-wing fighter jet"
+   "prompt": "ground crew loading a guided bomb under a grey delta-wing fighter jet",
+   "emotion": "excited and admiring"
   },
   {
    "text": "उस हथियार के लिए, जिसके लिए ये विमान बना ही नहीं था.",
-   "prompt": "an engineer with tools smiling proudly next to a grey delta-wing fighter jet"
+   "prompt": "an engineer with tools smiling proudly next to a grey delta-wing fighter jet",
+   "emotion": "excited and admiring"
   },
   {
    "text": "तरीक़ा सीधा था:",
-   "prompt": "a teacher pointing at a chalkboard drawing of a jet, a beam and a target"
+   "prompt": "a teacher pointing at a chalkboard drawing of a jet, a beam and a target",
+   "emotion": "excited, revealing a secret"
   },
   {
    "text": "pod से निशाने पर laser की एक अदृश्य किरण डालो,",
-   "prompt": "a fighter jet high above the mountains shining a thin green laser beam down onto a bunker"
+   "prompt": "a fighter jet high above the mountains shining a thin green laser beam down onto a bunker",
+   "emotion": "excited, revealing a secret"
   },
   {
    "text": "और बम उसी किरण का पीछा करते हुए सीधा निशाने पर.",
-   "prompt": "a guided bomb flying down along a thin green laser beam toward a mountain bunker"
+   "prompt": "a guided bomb flying down along a thin green laser beam toward a mountain bunker",
+   "emotion": "excited, revealing a secret"
   },
   {
    "text": "ये पहली बार था",
-   "prompt": "pilots in a briefing room looking amazed"
+   "prompt": "pilots in a briefing room looking amazed",
+   "emotion": "excited, revealing a secret"
   },
   {
    "text": "जब Indian Air Force ने laser-guided bombs जंग में इस्तेमाल किए.",
-   "prompt": "a grey delta-wing fighter jet flying over snowy peaks at golden hour"
+   "prompt": "a grey delta-wing fighter jet flying over snowy peaks at golden hour",
+   "emotion": "excited, revealing a secret"
   },
   {
    "text": "पहला बड़ा निशाना — मुंथो ढालो.",
-   "prompt": "a large enemy camp with tents in a mountain valley seen from above"
+   "prompt": "a large enemy camp with tents in a mountain valley seen from above",
+   "emotion": "energetic and triumphant"
   },
   {
    "text": "बटालिक सेक्टर में दुश्मन का सबसे बड़ा supply camp.",
-   "prompt": "a mountain valley camp with tents, wooden crates and supply piles"
+   "prompt": "a mountain valley camp with tents, wooden crates and supply piles",
+   "emotion": "energetic and triumphant"
   },
   {
    "text": "खाना, गोला-बारूद, सब यहीं से",
-   "prompt": "men carrying wooden crates and sacks between tents in a mountain camp"
+   "prompt": "men carrying wooden crates and sacks between tents in a mountain camp",
+   "emotion": "energetic and triumphant"
   },
   {
    "text": "ऊपर की चोटियों तक जाता था.",
-   "prompt": "a line of porters carrying heavy loads up a steep snowy mountain trail"
+   "prompt": "a line of porters carrying heavy loads up a steep snowy mountain trail",
+   "emotion": "energetic and triumphant"
   },
   {
    "text": "Mirage के हमलों ने इस camp को तबाह कर दिया.",
-   "prompt": "big explosions and smoke over a mountain valley camp, fighter jets above"
+   "prompt": "big explosions and smoke over a mountain valley camp, fighter jets above",
+   "emotion": "energetic and triumphant"
   },
   {
    "text": "ऊपर बैठे दुश्मन की supply line टूट गई.",
-   "prompt": "a broken rope bridge over a mountain gorge, empty trail"
+   "prompt": "a broken rope bridge over a mountain gorge, empty trail",
+   "emotion": "energetic and triumphant"
   },
   {
    "text": "और फिर — टाइगर हिल.",
-   "prompt": "a massive sharp rocky mountain peak at sunrise, majestic"
+   "prompt": "a massive sharp rocky mountain peak at sunrise, majestic",
+   "emotion": "in awe, grand"
   },
   {
    "text": "लगभग 16,000 फ़ीट ऊँची चोटी,",
-   "prompt": "a tall rocky mountain peak rising high above the clouds"
+   "prompt": "a tall rocky mountain peak rising high above the clouds",
+   "emotion": "in awe, grand"
   },
   {
    "text": "जहाँ से दुश्मन भारतीय ठिकानों पर तोपों का निशाना लगवा रहा था.",
-   "prompt": "an enemy soldier on a mountain peak with binoculars and a radio, artillery smoke below"
+   "prompt": "an enemy soldier on a mountain peak with binoculars and a radio, artillery smoke below",
+   "emotion": "in awe, grand"
   },
   {
    "text": "24 जून 1999.",
-   "prompt": "grey delta-wing fighter jets taking off from a runway at dawn"
+   "prompt": "grey delta-wing fighter jets taking off from a runway at dawn",
+   "emotion": "tense, building up"
   },
   {
    "text": "Mirage विमानों ने laser-guided bombs से",
-   "prompt": "grey delta-wing fighter jets flying in formation toward a mountain peak"
+   "prompt": "grey delta-wing fighter jets flying in formation toward a mountain peak",
+   "emotion": "tense, building up"
   },
   {
    "text": "टाइगर हिल के command post को निशाना बनाया.",
-   "prompt": "an explosion on top of a rocky mountain peak, smoke rising"
+   "prompt": "an explosion on top of a rocky mountain peak, smoke rising",
+   "emotion": "tense, building up"
   },
   {
    "text": "दस दिन बाद, 4 जुलाई को,",
-   "prompt": "Indian soldiers climbing a snowy ridge at dawn"
+   "prompt": "Indian soldiers climbing a snowy ridge at dawn",
+   "emotion": "triumphant and proud"
   },
   {
    "text": "भारतीय सेना ने टाइगर हिल वापस जीत ली.",
-   "prompt": "Indian soldiers cheering with raised arms on top of a snowy mountain peak at sunrise"
+   "prompt": "Indian soldiers cheering with raised arms on top of a snowy mountain peak at sunrise",
+   "emotion": "triumphant and proud"
   },
   {
    "text": "16 जुलाई को Operation Safed Sagar ख़त्म हुआ.",
-   "prompt": "grey fighter jets landing at an airbase at sunset"
+   "prompt": "grey fighter jets landing at an airbase at sunset",
+   "emotion": "proud and warm"
   },
   {
    "text": "लगभग 1,200 missions.",
-   "prompt": "many fighter jets parked in rows at an airbase, pilots walking"
+   "prompt": "many fighter jets parked in rows at an airbase, pilots walking",
+   "emotion": "proud and warm"
   },
   {
    "text": "और 26 जुलाई को भारत ने कारगिल में जीत का ऐलान किया —",
-   "prompt": "happy crowds of people celebrating with fireworks in a town square at night"
+   "prompt": "happy crowds of people celebrating with fireworks in a town square at night",
+   "emotion": "proud and warm"
   },
   {
    "text": "जिसे आज हम कारगिल विजय दिवस के रूप में मनाते हैं.",
-   "prompt": "a war memorial with flowers and candles, soldiers saluting"
+   "prompt": "a war memorial with flowers and candles, soldiers saluting",
+   "emotion": "proud and warm"
   },
   {
    "text": "जंग ज़मीन पर हमारे जवानों ने जीती.",
-   "prompt": "Indian soldiers standing proudly on a mountain ridge"
+   "prompt": "Indian soldiers standing proudly on a mountain ridge",
+   "emotion": "proud and warm"
   },
   {
    "text": "लेकिन आसमान से मिली मदद ने कई जानें बचाईं.",
-   "prompt": "fighter jets flying over soldiers on a mountain ridge who wave at them"
+   "prompt": "fighter jets flying over soldiers on a mountain ridge who wave at them",
+   "emotion": "reflective and inspiring"
   },
   {
    "text": "इस जंग ने Air Force को सिखाया",
-   "prompt": "an instructor teaching young pilots in a classroom"
+   "prompt": "an instructor teaching young pilots in a classroom",
+   "emotion": "reflective and inspiring"
   },
   {
    "text": "कि precision हथियार कितने ज़रूरी हैं —",
-   "prompt": "a dart hitting the bullseye of a dartboard, close-up"
+   "prompt": "a dart hitting the bullseye of a dartboard, close-up",
+   "emotion": "reflective and inspiring"
   },
   {
    "text": "और यहीं से भारत की आधुनिक air power की नींव पड़ी.",
-   "prompt": "modern fighter jets flying in formation at sunrise"
+   "prompt": "modern fighter jets flying in formation at sunrise",
+   "emotion": "reflective and inspiring"
   },
   {
    "text": "तो अब जब आप Netflix पर Operation Safed Sagar देखें,",
-   "prompt": "a young man on a sofa with popcorn watching TV"
+   "prompt": "a young man on a sofa with popcorn watching TV",
+   "emotion": "warm and conversational"
   },
   {
    "text": "तो याद रखिए —",
-   "prompt": "a young man on a sofa turning toward the camera with a serious face"
+   "prompt": "a young man on a sofa turning toward the camera with a serious face",
+   "emotion": "warm and conversational"
   },
   {
    "text": "ये सिर्फ़ एक कहानी नहीं,",
-   "prompt": "an old storybook on a table with snowy mountains on its cover"
+   "prompt": "an old storybook on a table with snowy mountains on its cover",
+   "emotion": "warm and conversational"
   },
   {
    "text": "ये 18,000 फ़ीट पर लड़ी गई असली जंग थी.",
-   "prompt": "fighter jets flying over towering snowy peaks, dramatic sky"
+   "prompt": "fighter jets flying over towering snowy peaks, dramatic sky",
+   "emotion": "powerful and emotional"
   },
   {
    "text": "Comment में बताइए,",
-   "prompt": "a hand holding a smartphone typing a message"
+   "prompt": "a hand holding a smartphone typing a message",
+   "emotion": "friendly and upbeat"
   },
   {
    "text": "सीरीज़ का कौन-सा सीन आपको सबसे ज़्यादा पसंद आया?",
-   "prompt": "a young man smiling and thinking, looking up"
+   "prompt": "a young man smiling and thinking, looking up",
+   "emotion": "friendly and upbeat"
   },
   {
    "text": "और अगर ऐसी ही असली कहानियाँ चाहिए, तो channel subscribe कर लीजिए.",
-   "prompt": "a young man happily pressing a big red button"
+   "prompt": "a young man happily pressing a big red button",
+   "emotion": "friendly and upbeat"
   },
   {
    "text": "अगली video में — एक और web series के पीछे का सच.",
-   "prompt": "a young man opening a glowing door, curious"
+   "prompt": "a young man opening a glowing door, curious",
+   "emotion": "friendly and upbeat"
   },
   {
    "text": "जय हिंद.",
-   "prompt": "a fighter jet flying into a bright sunrise over snowy mountains"
+   "prompt": "a fighter jet flying into a bright sunrise over snowy mountains",
+   "emotion": "proud and strong",
+   "pause_after": "<long pause>"
   }
  ],
  "gemini_voice": "Charon",
