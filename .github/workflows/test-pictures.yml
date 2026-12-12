@@ -1,17 +1,16 @@
 name: Test pictures
 on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
+      - uses: actions/checkout@v4
+      - run: nproc; free -g
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q diffusers transformers accelerate
+      - run: /usr/bin/time -v python tools/test_local_pics.py 2>&1 | grep -E "sd-|Maximum resident"
       - run: |
-          mkdir pics
-          for i in 1 2 3; do
-            p="a%20fighter%20jet%20over%20snowy%20mountains%2C%20hand-drawn%20cartoon%20illustration%2C%20warm%20muted%20colors"
-            curl -s -m 240 -o pics/$i.jpg; head -c 400 pics/$i.jpg; echo; curl -s -m 5 -o /dev/null -w "pic $i: http=%{http_code} type=%{content_type} size=%{size_download} time=%{time_total}s\n" \
-              "https://image.pollinations.ai/prompt/$p?width=1920&height=1080&seed=$i&model=flux&nologo=true"
-            sleep 16
-          done
-      - uses: actions/upload-artifact@v4
-        with: {name: pics, path: pics}
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git checkout -b samples; git add samples; git commit -qm samples; git push -f origin samples
