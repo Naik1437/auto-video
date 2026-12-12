@@ -171,7 +171,7 @@ def main():
     if limit:
         scenes = scenes[:limit]
         cfg["thumbnail_scene"] = 1
-    if cfg.get("voice_engine") == "gemini" and not offline and not os.environ.get("GEMINI_API_KEY"):
+    if cfg.get("voice_engine") == "gemini" and not offline and not limit and not os.environ.get("GEMINI_API_KEY"):
         raise SystemExit("GEMINI_API_KEY secret is missing: add it in GitHub Settings -> Secrets -> Actions.")
     work = project / "work"
     out_dir = project / "output"
