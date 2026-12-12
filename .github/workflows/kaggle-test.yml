@@ -1,0 +1,74 @@
+name: Kaggle animation test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "kaggle>=1.8"
+      - name: Who am I on Kaggle
+        id: me
+        run: |
+          kaggle config view || true
+          U=$(kaggle config view 2>/dev/null | awk -F': ' '/username/{print $2}' | tr -d ' ')
+          [ -z "$U" ] && U=nilyanaik
+          echo "user=$U" >> "$GITHUB_OUTPUT"
+          echo "Kaggle user: $U"
+      - name: Upload test pictures as a private Kaggle dataset
+        run: |
+          U=${{ steps.me.outputs.user }}
+          mkdir -p ds && cp tools/kaggle/input/*.jpg ds/
+          cat > ds/jobs.json <<'EOF'
+          {"clips": [
+            {"name": "jet", "image": "jet.jpg", "prompt": "A grey fighter jet flies fast over snowy Himalayan mountains, the camera follows it, clouds rush past, cinematic 3D animation", "seed": 1},
+            {"name": "parachute", "image": "parachute.jpg", "prompt": "A pilot hanging from a white parachute slowly drifts down over snowy mountains, the parachute sways in the wind, cinematic 3D animation", "seed": 2},
+            {"name": "soldiers", "image": "soldiers.jpg", "prompt": "Soldiers on a snowy mountain peak cheer and wave their arms in victory, snow blows in the wind, cinematic 3D animation", "seed": 3}
+          ]}
+          EOF
+          echo "{\"title\": \"auto-video-input\", \"id\": \"$U/auto-video-input\", \"licenses\": [{\"name\": \"CC0-1.0\"}]}" > ds/dataset-metadata.json
+          kaggle datasets version -p ds -m "test $GITHUB_RUN_NUMBER" -r zip 2>&1 | tee v.txt || true
+          if grep -qiE "not found|404|does not exist" v.txt; then kaggle datasets create -p ds -r zip; fi
+          sleep 60
+      - name: Start the GPU job on Kaggle
+        run: |
+          U=${{ steps.me.outputs.user }}
+          mkdir -p k && cp tools/kaggle/kernel/animate.py k/
+          cat > k/kernel-metadata.json <<EOF
+          {"id": "$U/auto-video-animate", "title": "auto-video-animate", "code_file": "animate.py",
+           "language": "python", "kernel_type": "script", "is_private": true,
+           "enable_gpu": true, "enable_internet": true,
+           "dataset_sources": ["$U/auto-video-input"], "competition_sources": [], "kernel_sources": []}
+          EOF
+          kaggle kernels push -p k
+      - name: Wait for it to finish
+        run: |
+          U=${{ steps.me.outputs.user }}
+          for i in $(seq 1 220); do
+            s=$(kaggle kernels status $U/auto-video-animate 2>&1 | tail -1)
+            echo "$(date +%H:%M) $s"
+            echo "$s" | grep -qiE "complete|error|cancel" && break
+            sleep 60
+          done
+      - name: Download results
+        if: always()
+        run: |
+          U=${{ steps.me.outputs.user }}
+          mkdir -p out && kaggle kernels output $U/auto-video-animate -p out || true
+          ls -laR out | head -50
+          cat out/log.json || true
+      - name: Publish results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(ls out/clips/*.mp4 out/log.json out/*.log 2>/dev/null)
+          [ -n "$files" ] && gh release create "kaggle-test-${{ github.run_number }}" $files --title "Kaggle test ${{ github.run_number }}" --notes "LTX-Video test" || echo "nothing to publish"
