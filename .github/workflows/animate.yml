@@ -59,7 +59,7 @@ jobs:
         run: |
           mkdir -p k && cp tools/kaggle/kernel/animate.py k/
           cat > k/kernel-metadata.json <<EOF
-          {"id": "$U/auto-video-animate", "title": "auto-video-animate", "code_file": "animate.py",
+          {"id": "$U/auto-video-animate-b", "title": "auto-video-animate-b", "code_file": "animate.py",
            "language": "python", "kernel_type": "script", "is_private": true,
            "enable_gpu": true, "enable_internet": true,
            "dataset_sources": ["$U/auto-video-input"], "competition_sources": [], "kernel_sources": []}
@@ -69,7 +69,7 @@ jobs:
       - name: Wait (about 4 hours for 111 scenes)
         run: |
           for i in $(seq 1 330); do
-            s=$(kaggle kernels status $U/auto-video-animate 2>&1 | tail -1)
+            s=$(kaggle kernels status $U/auto-video-animate-b 2>&1 | tail -1)
             echo "$(date +%H:%M) $s"
             echo "$s" | grep -qiE "complete|error|cancel" && break
             sleep 60
@@ -77,7 +77,7 @@ jobs:
       - name: Download the clips
         if: always()
         run: |
-          mkdir -p out && kaggle kernels output $U/auto-video-animate -p out || true
+          mkdir -p out && kaggle kernels output $U/auto-video-animate-b -p out || true
           cat out/log.json | head -c 2000 || true
           echo "----- Kaggle log (end) -----"; tail -c 6000 out/*.log 2>/dev/null || true
           ls out/clips | wc -l

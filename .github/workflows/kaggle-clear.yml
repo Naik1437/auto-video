@@ -1,0 +1,20 @@
+name: Kaggle clear queue
+on: workflow_dispatch
+jobs:
+  clear:
+    runs-on: ubuntu-latest
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - run: pip install -q "kaggle>=1.8"
+      - run: |
+          mkdir -p k && echo 'print("clearing the queue")' > k/noop.py
+          cat > k/kernel-metadata.json <<'J'
+          {"id": "nilyanaik/auto-video-animate", "title": "auto-video-animate", "code_file": "noop.py",
+           "language": "python", "kernel_type": "script", "is_private": true,
+           "enable_gpu": false, "enable_internet": false,
+           "dataset_sources": [], "competition_sources": [], "kernel_sources": []}
+          J
+          kaggle kernels push -p k
+          sleep 60
+          kaggle kernels status nilyanaik/auto-video-animate || true

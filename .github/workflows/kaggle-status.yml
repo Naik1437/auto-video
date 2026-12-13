@@ -8,5 +8,5 @@ jobs:
     steps:
       - run: pip install -q "kaggle>=1.8"
       - run: |
-          kaggle kernels status nilyanaik/auto-video-animate || true
+          kaggle kernels status nilyanaik/auto-video-animate-b || true
           kaggle kernels list --mine --page-size 10 || true
