@@ -21,7 +21,7 @@ def kind(p):
     p = p.lower()
     has = lambda *w: any(re.search(rf"\b{x}", p) for x in w)
     head = " ".join(p.split()[:5])  # the subject comes first: "a large crowd of people watching jets"
-    if any(re.search(rf"\b{x}", head) for x in ("crowd", "man", "men", "people", "soldier", "officer",
+    if any(re.search(rf"\b{x}", head) for x in ("crowd", "man", "men", "people", "soldier", "officer", "pilots",
                                                     "engineer", "crew", "shepherd", "instructor",
                                                     "teacher", "technician", "porters", "hand")):
         return "people"
