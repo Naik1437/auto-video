@@ -57,7 +57,8 @@ for i, s in enumerate(cfg["scenes"]):
     k = kind(s["prompt"])
     jobs.append({"name": f"{i:03}", "image": f"{i:03}.jpg", "seed": i, "kind": k,
                  "prompt": f"{s['prompt'][0].upper()}{s['prompt'][1:]}. {STYLE[k]}"})
-(out / "jobs.json").write_text(json.dumps({"clips": jobs}, indent=1))
+settings = {"budget_minutes": 40 if only is not None else 330}
+(out / "jobs.json").write_text(json.dumps({"settings": settings, "clips": jobs}, indent=1))
 print(f"{len(jobs)} pictures ready, {missing} missing")
 if missing:
     sys.exit(1)

@@ -12,8 +12,11 @@ import sys
 import time
 import urllib.request
 
+T_START = time.time()
+# Same installs as the run that worked; spandrel without its dependencies so torch is never replaced.
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "diffusers", "transformers",
-                "accelerate", "sentencepiece", "imageio", "imageio-ffmpeg", "spandrel"], check=False)
+                "accelerate", "sentencepiece", "imageio", "imageio-ffmpeg"], check=False)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "spandrel"], check=False)
 subprocess.run(["nvidia-smi"], check=False)
 
 import numpy as np
@@ -23,7 +26,8 @@ from PIL import Image
 
 OUT = "/kaggle/working/clips"
 os.makedirs(OUT, exist_ok=True)
-log = {"gpu": torch.cuda.get_device_name(0), "clips": []}
+log = {"gpu": torch.cuda.get_device_name(0), "torch": torch.__version__, "clips": []}
+print("torch", torch.__version__, "cuda", torch.cuda.is_available(), flush=True)
 dev = "cuda"
 
 jobs_file = (glob.glob("/kaggle/input/**/jobs.json", recursive=True) or [None])[0]
@@ -35,7 +39,8 @@ STEPS = S.get("steps", 30)
 CFG = S.get("guidance", 3.0)
 KEEP_SIM = S.get("keep_similarity", 0.88)   # frames less similar than this to the start count as morphed
 MIN_CLEAN = S.get("min_clean_frames", 36)   # need at least 1.5 s of clean motion
-TRIES = S.get("tries", 3)
+TRIES = S.get("tries", 2)
+BUDGET_MIN = S.get("budget_minutes", 330)   # stop starting new clips after this, so the run always ends
 NEG = ("morphing, warping, melting, deformed face, distorted body, extra limbs, mutated hands, "
        "flicker, blurry, low quality, jitter, shaky, sudden camera movement, text, watermark")
 print(f"{len(jobs['clips'])} clips on {log['gpu']}", flush=True)
@@ -101,10 +106,15 @@ for c in jobs["clips"]:
     out = os.path.join(OUT, c["name"] + ".mp4")
     if os.path.exists(out):
         continue
+    if (time.time() - T_START) / 60 > BUDGET_MIN:
+        log["stopped_early"] = f"time budget reached before {c['name']}"
+        print(log["stopped_early"], flush=True)
+        break
     img = Image.open(os.path.join(base, c["image"])).convert("RGB").resize((768, 448))
     t0 = time.time()
     best = None
     for k in range(TRIES):
+        tg = time.time()
         try:
             frames = pipe(conditions=[LTXVideoCondition(image=img, frame_index=0)],
                           prompt=c["prompt"], negative_prompt=NEG, width=768, height=448,
@@ -119,7 +129,8 @@ for c in jobs["clips"]:
         except Exception as e:
             import traceback; traceback.print_exc()
             n, curve = len(frames) * 2 // 3, []   # checker broke: keep the safer first two-thirds
-        print(f"{c['name']} try {k + 1}: clean {n}/{len(frames)} frames, similarity {curve}", flush=True)
+        print(f"{c['name']} try {k + 1}: {time.time() - tg:.0f}s, clean {n}/{len(frames)} frames, "
+              f"similarity {curve}", flush=True)
         if best is None or n > best[0]:
             best = (n, frames, curve)
         if n >= len(frames) - 1:
@@ -130,7 +141,9 @@ for c in jobs["clips"]:
         entry["clean_frames"] = best[0] if best else 0
     else:
         n, frames, curve = best
+        tu = time.time()
         upscale_and_save(frames[:n], out)
+        entry["upscale_seconds"] = round(time.time() - tu, 1)
         entry.update(status="ok", clean_frames=n, similarity=curve)
     log["clips"].append(entry)
     print(f"{c['name']}: {entry['status']} in {time.time() - t0:.0f}s", flush=True)
