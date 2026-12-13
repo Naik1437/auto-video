@@ -52,11 +52,18 @@ from transformers import CLIPModel, CLIPProcessor
 clip = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").to(dev).half().eval()
 cproc = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
 
-esr_path = "/kaggle/working/realesr-general-x4v3.pth"
-urllib.request.urlretrieve(
-    "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth", esr_path)
-from spandrel import ModelLoader
-esr = ModelLoader().load_from_file(esr_path).model.to(dev).half().eval()
+esr = None
+try:
+    esr_path = "/tmp/realesr-general-x4v3.pth"
+    urllib.request.urlretrieve(
+        "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth", esr_path)
+    from spandrel import ModelLoader
+    esr = ModelLoader().load_from_file(esr_path).model.to(dev).half().eval()
+    log["upscaler"] = "Real-ESRGAN general-x4v3"
+except Exception as e:
+    import traceback; traceback.print_exc()
+    log["upscaler"] = f"none ({e})"
+print("upscaler:", log["upscaler"], flush=True)
 
 
 def embed(frames):
@@ -82,7 +89,7 @@ def upscale_and_save(frames, out):
         for i in range(0, len(frames), 4):
             batch = np.stack([np.asarray(f) for f in frames[i:i + 4]])
             x = torch.from_numpy(batch).to(dev).permute(0, 3, 1, 2).half() / 255
-            y = esr(x)
+            y = esr(x) if esr is not None else x
             y = F.interpolate(y.float(), size=(1080, 1920), mode="bicubic", antialias=True)
             y = (y.clamp(0, 1) * 255).byte().permute(0, 2, 3, 1).cpu().numpy()
             for fr in y:
@@ -104,9 +111,14 @@ for c in jobs["clips"]:
                           num_frames=FRAMES, num_inference_steps=STEPS, guidance_scale=CFG,
                           generator=torch.Generator("cuda").manual_seed(c.get("seed", 0) * 7 + k)).frames[0]
         except Exception as e:
+            import traceback; traceback.print_exc()
             print(f"{c['name']} try {k + 1} failed: {e}", flush=True)
             continue
-        n, curve = clean_length(frames)
+        try:
+            n, curve = clean_length(frames)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            n, curve = len(frames) * 2 // 3, []   # checker broke: keep the safer first two-thirds
         print(f"{c['name']} try {k + 1}: clean {n}/{len(frames)} frames, similarity {curve}", flush=True)
         if best is None or n > best[0]:
             best = (n, frames, curve)

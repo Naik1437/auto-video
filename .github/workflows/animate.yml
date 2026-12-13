@@ -74,6 +74,7 @@ jobs:
         run: |
           mkdir -p out && kaggle kernels output $U/auto-video-animate -p out || true
           cat out/log.json | head -c 2000 || true
+          echo "----- Kaggle log (end) -----"; tail -c 6000 out/*.log 2>/dev/null || true
           ls out/clips | wc -l
       - name: Publish the clips
         if: always()
