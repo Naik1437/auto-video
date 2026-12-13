@@ -65,13 +65,18 @@ jobs:
            "dataset_sources": ["$U/auto-video-input"], "competition_sources": [], "kernel_sources": []}
           EOF
           G="${{ github.event.inputs.gpu }}"; [ -z "$G" ] && G=NvidiaTeslaP100
-          kaggle kernels push -p k --accelerator "$G" || kaggle kernels push -p k
+          kaggle kernels push -p k --accelerator "$G" 2>&1 | tee push.txt
+          if ! grep -qi "successfully pushed" push.txt; then
+            echo "push with accelerator $G failed, trying without"; kaggle kernels push -p k 2>&1 | tee push.txt
+          fi
+          grep -qi "successfully pushed" push.txt || { echo "Kaggle push failed"; exit 1; }
+          sleep 30; kaggle kernels status $U/auto-video-animate-b
       - name: Wait (about 4 hours for 111 scenes)
         run: |
           for i in $(seq 1 330); do
             s=$(kaggle kernels status $U/auto-video-animate-b 2>&1 | tail -1)
             echo "$(date +%H:%M) $s"
-            echo "$s" | grep -qiE "complete|error|cancel" && break
+            echo "$s" | grep -qiE "complete|error|cancel|404|not found" && break
             sleep 60
           done
       - name: Download the clips
