@@ -15,6 +15,10 @@ on:
         description: "Release name for the clips (anim-<project> is used by the video builder)"
         required: false
         default: ""
+      gpu:
+        description: "Kaggle GPU: NvidiaTeslaP100 or NvidiaTeslaT4 (pick the other one if a run waits too long)"
+        required: false
+        default: "NvidiaTeslaP100"
 
 permissions:
   contents: write
@@ -60,7 +64,8 @@ jobs:
            "enable_gpu": true, "enable_internet": true,
            "dataset_sources": ["$U/auto-video-input"], "competition_sources": [], "kernel_sources": []}
           EOF
-          kaggle kernels push -p k
+          G="${{ github.event.inputs.gpu }}"; [ -z "$G" ] && G=NvidiaTeslaP100
+          kaggle kernels push -p k --accelerator "$G" || kaggle kernels push -p k
       - name: Wait (about 4 hours for 111 scenes)
         run: |
           for i in $(seq 1 330); do
