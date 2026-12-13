@@ -1,4 +1,8 @@
-# Runs on Kaggle's free GPU. Turns still pictures into short AI-animated clips (LTX-Video).
+# Runs on Kaggle's free GPU. Turns still pictures into short, clean AI-animated clips.
+#   1. LTX-Video makes a 3 s clip with calm, scene-appropriate motion
+#   2. an AI checker (CLIP) compares every frame with the start; the clip is cut
+#      before anything starts to morph, or made again with another seed
+#   3. Real-ESRGAN sharpens every frame and the clip is saved at 1920x1080, 24 fps
 # Input: /kaggle/input/<dataset>/jobs.json + pictures. Output: /kaggle/working/clips/*.mp4 + log.json
 import glob
 import json
@@ -6,74 +10,119 @@ import os
 import subprocess
 import sys
 import time
+import urllib.request
 
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "diffusers", "transformers",
-                "accelerate", "sentencepiece", "imageio", "imageio-ffmpeg"], check=False)
+                "accelerate", "sentencepiece", "imageio", "imageio-ffmpeg", "spandrel"], check=False)
 subprocess.run(["nvidia-smi"], check=False)
 
+import numpy as np
 import torch
-from diffusers.utils import export_to_video
+import torch.nn.functional as F
 from PIL import Image
 
 OUT = "/kaggle/working/clips"
 os.makedirs(OUT, exist_ok=True)
-log = {"gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none", "clips": []}
+log = {"gpu": torch.cuda.get_device_name(0), "clips": []}
+dev = "cuda"
 
 jobs_file = (glob.glob("/kaggle/input/**/jobs.json", recursive=True) or [None])[0]
 base = os.path.dirname(jobs_file)
 jobs = json.load(open(jobs_file))
-print(f"{len(jobs['clips'])} clips to make on {log['gpu']}", flush=True)
+S = jobs.get("settings", {})
+FRAMES = S.get("frames", 73)          # 3 s at 24 fps (must be 8n+1)
+STEPS = S.get("steps", 30)
+CFG = S.get("guidance", 3.0)
+KEEP_SIM = S.get("keep_similarity", 0.88)   # frames less similar than this to the start count as morphed
+MIN_CLEAN = S.get("min_clean_frames", 36)   # need at least 1.5 s of clean motion
+TRIES = S.get("tries", 3)
+NEG = ("morphing, warping, melting, deformed face, distorted body, extra limbs, mutated hands, "
+       "flicker, blurry, low quality, jitter, shaky, sudden camera movement, text, watermark")
+print(f"{len(jobs['clips'])} clips on {log['gpu']}", flush=True)
 
-# Try the fast distilled model first, then fall back.
-CANDIDATES = jobs.get("models", [
-    ("Lightricks/LTX-Video-0.9.5", "condition", 30, 3.0),
-    ("Lightricks/LTX-Video", "i2v", 40, 3.0),
-])
-pipe, used = None, None
-for repo, kind, steps, cfg in CANDIDATES:
-    try:
-        t = time.time()
-        if kind == "condition":
-            from diffusers import LTXConditionPipeline as P
-        else:
-            from diffusers import LTXImageToVideoPipeline as P
-        pipe = P.from_pretrained(repo, torch_dtype=torch.float16)
-        pipe.enable_model_cpu_offload()
-        pipe.vae.enable_tiling()
-        used = (repo, kind, steps, cfg)
-        print(f"loaded {repo} in {time.time() - t:.0f}s", flush=True)
-        break
-    except Exception as e:
-        print(f"could not load {repo}: {e}", flush=True)
-if pipe is None:
-    raise SystemExit("no LTX model could be loaded")
-log["model"] = used[0]
-repo, kind, steps, cfg = used
-NEG = "worst quality, inconsistent motion, blurry, jittery, distorted, text, watermark"
+# ---- models ----
+from diffusers import LTXConditionPipeline
+from diffusers.pipelines.ltx.pipeline_ltx_condition import LTXVideoCondition
+pipe = LTXConditionPipeline.from_pretrained("Lightricks/LTX-Video-0.9.5", torch_dtype=torch.float16)
+pipe.enable_model_cpu_offload()
+pipe.vae.enable_tiling()
+log["model"] = "Lightricks/LTX-Video-0.9.5"
+
+from transformers import CLIPModel, CLIPProcessor
+clip = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").to(dev).half().eval()
+cproc = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+
+esr_path = "/kaggle/working/realesr-general-x4v3.pth"
+urllib.request.urlretrieve(
+    "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth", esr_path)
+from spandrel import ModelLoader
+esr = ModelLoader().load_from_file(esr_path).model.to(dev).half().eval()
+
+
+def embed(frames):
+    with torch.no_grad():
+        x = cproc(images=frames, return_tensors="pt")["pixel_values"].to(dev).half()
+        e = clip.get_image_features(pixel_values=x)
+        return F.normalize(e.float(), dim=-1)
+
+
+def clean_length(frames):
+    """How many frames from the start stay close to the first frame (no morphing)."""
+    e = embed(frames)
+    sims = (e @ e[0:1].T).squeeze(1).cpu().numpy()
+    bad = np.where(sims < KEEP_SIM)[0]
+    return (int(bad[0]) if len(bad) else len(frames)), [round(float(s), 3) for s in sims[::8]]
+
+
+def upscale_and_save(frames, out):
+    import imageio.v2 as iio
+    w = iio.get_writer(out, fps=24, codec="libx264", quality=None,
+                       ffmpeg_params=["-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"])
+    with torch.no_grad():
+        for i in range(0, len(frames), 4):
+            batch = np.stack([np.asarray(f) for f in frames[i:i + 4]])
+            x = torch.from_numpy(batch).to(dev).permute(0, 3, 1, 2).half() / 255
+            y = esr(x)
+            y = F.interpolate(y.float(), size=(1080, 1920), mode="bicubic", antialias=True)
+            y = (y.clamp(0, 1) * 255).byte().permute(0, 2, 3, 1).cpu().numpy()
+            for fr in y:
+                w.append_data(fr)
+    w.close()
+
 
 for c in jobs["clips"]:
     out = os.path.join(OUT, c["name"] + ".mp4")
     if os.path.exists(out):
         continue
     img = Image.open(os.path.join(base, c["image"])).convert("RGB").resize((768, 448))
-    t = time.time()
-    try:
-        kw = dict(prompt=c["prompt"], negative_prompt=NEG, width=768, height=448,
-                  num_frames=c.get("frames", 97), num_inference_steps=steps, guidance_scale=cfg,
-                  generator=torch.Generator("cuda").manual_seed(c.get("seed", 0)))
-        if kind == "condition":
-            from diffusers.pipelines.ltx.pipeline_ltx_condition import LTXVideoCondition
-            frames = pipe(conditions=[LTXVideoCondition(image=img, frame_index=0)], **kw).frames[0]
-        else:
-            frames = pipe(image=img, **kw).frames[0]
-        export_to_video(frames, out, fps=24)
-        secs = time.time() - t
-        print(f"{c['name']}: {secs:.0f}s", flush=True)
-        log["clips"].append({"name": c["name"], "seconds": round(secs, 1)})
-    except Exception as e:
-        print(f"{c['name']} failed: {e}", flush=True)
-        log["clips"].append({"name": c["name"], "error": str(e)[:300]})
+    t0 = time.time()
+    best = None
+    for k in range(TRIES):
+        try:
+            frames = pipe(conditions=[LTXVideoCondition(image=img, frame_index=0)],
+                          prompt=c["prompt"], negative_prompt=NEG, width=768, height=448,
+                          num_frames=FRAMES, num_inference_steps=STEPS, guidance_scale=CFG,
+                          generator=torch.Generator("cuda").manual_seed(c.get("seed", 0) * 7 + k)).frames[0]
+        except Exception as e:
+            print(f"{c['name']} try {k + 1} failed: {e}", flush=True)
+            continue
+        n, curve = clean_length(frames)
+        print(f"{c['name']} try {k + 1}: clean {n}/{len(frames)} frames, similarity {curve}", flush=True)
+        if best is None or n > best[0]:
+            best = (n, frames, curve)
+        if n >= len(frames) - 1:
+            break
+    entry = {"name": c["name"], "kind": c.get("kind"), "gen_seconds": round(time.time() - t0, 1)}
+    if best is None or best[0] < MIN_CLEAN:
+        entry["status"] = "unstable"  # the video builder will use motion graphics instead
+        entry["clean_frames"] = best[0] if best else 0
+    else:
+        n, frames, curve = best
+        upscale_and_save(frames[:n], out)
+        entry.update(status="ok", clean_frames=n, similarity=curve)
+    log["clips"].append(entry)
+    print(f"{c['name']}: {entry['status']} in {time.time() - t0:.0f}s", flush=True)
     json.dump(log, open("/kaggle/working/log.json", "w"), indent=1)
 
 json.dump(log, open("/kaggle/working/log.json", "w"), indent=1)
-print("DONE", json.dumps(log), flush=True)
+print("DONE", flush=True)

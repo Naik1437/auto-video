@@ -7,6 +7,14 @@ on:
         description: "Project folder inside projects/"
         required: true
         default: "safed-sagar"
+      scenes:
+        description: "Only these scene numbers, e.g. 2,3,16 (empty = all)"
+        required: false
+        default: ""
+      release:
+        description: "Release name for the clips (anim-<project> is used by the video builder)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -30,7 +38,7 @@ jobs:
           restore-keys: pics-v2-
       - name: Upload pictures to Kaggle
         run: |
-          python tools/kaggle/prepare.py "projects/$P" ds
+          python tools/kaggle/prepare.py "projects/$P" ds "${{ github.event.inputs.scenes }}"
           echo "{\"title\": \"auto-video-input\", \"id\": \"$U/auto-video-input\", \"licenses\": [{\"name\": \"CC0-1.0\"}]}" > ds/dataset-metadata.json
           if kaggle datasets status $U/auto-video-input 2>&1 | grep -qi ready; then
             kaggle datasets version -p ds -m "$P run $GITHUB_RUN_NUMBER" -r zip
@@ -74,5 +82,6 @@ jobs:
         run: |
           [ -d out/clips ] || exit 0
           (cd out && zip -qr ../anim.zip clips log.json)
-          gh release delete "anim-$P" -y --cleanup-tag || true
-          gh release create "anim-$P" anim.zip --title "AI animation clips: $P" --notes "From Kaggle run $GITHUB_RUN_NUMBER"
+          REL="${{ github.event.inputs.release }}"; [ -z "$REL" ] && REL="anim-$P"
+          gh release delete "$REL" -y --cleanup-tag || true
+          gh release create "$REL" anim.zip --title "AI animation clips: $REL" --notes "From Kaggle run $GITHUB_RUN_NUMBER"
