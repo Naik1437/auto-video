@@ -75,6 +75,8 @@ def embed(frames):
     with torch.no_grad():
         x = cproc(images=frames, return_tensors="pt")["pixel_values"].to(dev).half()
         e = clip.get_image_features(pixel_values=x)
+        if not torch.is_tensor(e):  # newer transformers return an output object
+            e = getattr(e, "image_embeds", None) if getattr(e, "image_embeds", None) is not None else e.pooler_output
         return F.normalize(e.float(), dim=-1)
 
 
