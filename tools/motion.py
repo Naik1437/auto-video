@@ -147,14 +147,14 @@ def make_sfx(kinds, secs, out, sr=48000):
 
     if "jet" in kinds:  # rumble that swells and fades like a pass-by
         env = np.exp(-((t - secs * 0.45) / (secs * 0.35)) ** 2)
-        mix += lowpass(rng.standard_normal(n), 60) * env * 0.9
+        mix += lowpass(lowpass(rng.standard_normal(n), 300), 300) * 12 * env * 0.5  # deep rumble, no hiss
     if "wind" in kinds:
-        mix += lowpass(rng.standard_normal(n), 200) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.2 * t)) * 0.5
+        pass  # wind hiss removed: the music carries the cold mood now
     if "whoosh" in kinds:
         d = min(1.2, secs)
         m = t < d
         env = np.sin(np.pi * np.clip(t / d, 0, 1)) ** 2
-        mix += np.where(m, lowpass(rng.standard_normal(n), 12) * env, 0) * 0.8
+        mix += np.where(m, lowpass(rng.standard_normal(n), 40) * env, 0) * 0.6
     if "boom" in kinds:
         st = min(0.6, secs * 0.3)
         tt = np.clip(t - st, 0, None)
@@ -198,7 +198,7 @@ def render(img_path, depth, audio, secs, scene_no, prompt, out, prev_frame=None,
            "-i", "-", "-i", str(audio)]
     if sfx_file:
         cmd += ["-i", str(sfx_file), "-filter_complex",
-                "[1:a]apad[v];[2:a]volume=0.55[s];[v][s]amix=inputs=2:duration=first:normalize=0[a]",
+                "[1:a]apad[v];[2:a]volume=0.30[s];[v][s]amix=inputs=2:duration=first:normalize=0[a]",
                 "-map", "0:v", "-map", "[a]"]
     else:
         cmd += ["-af", "apad"]
@@ -292,7 +292,7 @@ def render_ai_clip(anim, audio, secs, prompt, out, fps=24, w=1920, h=1080, clean
         sfx_file = out.with_suffix(".sfx.wav")
         make_sfx(sfx, target, sfx_file)
         cmd += ["-i", str(sfx_file), "-filter_complex",
-                vf + ";[1:a]apad[vo];[2:a]volume=0.55[s];[vo][s]amix=inputs=2:duration=first:normalize=0[a]",
+                vf + ";[1:a]apad[vo];[2:a]volume=0.30[s];[vo][s]amix=inputs=2:duration=first:normalize=0[a]",
                 "-map", "[v]", "-map", "[a]"]
     else:
         cmd += ["-filter_complex", vf + ";[1:a]apad[a]", "-map", "[v]", "-map", "[a]"]

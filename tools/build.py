@@ -329,7 +329,10 @@ def main():
     music_file = next((p for p in [project / "music.mp3", pathlib.Path("assets/music.mp3")]
                        if p.exists()), None)
     final = out_dir / "video.mp4"
-    if music_file:
+    if cfg.get("director", True) and not offline and not music_file:
+        music_in = ["-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo:d={total + 1}"]  # director adds the score
+        mvol = 0.0
+    elif music_file:
         music_in = ["-stream_loop", "-1", "-i", str(music_file)]
         mvol = 0.10
     else:  # gentle synth pad, made on the spot (no copyright)
@@ -367,6 +370,11 @@ def main():
         plain = out_dir / "video_plain.mp4"
         final.replace(plain)
         (out_dir / "video_cinematic.mp4").replace(final)
+        credits = project / "work" / "director" / "music_credits.txt"
+        if credits.exists():
+            yt = out_dir / "youtube.txt"
+            yt.write_text(yt.read_text(encoding="utf-8").replace(
+                "\n\nTAGS:", "\n\n" + credits.read_text(encoding="utf-8") + "\n\nTAGS:"), encoding="utf-8")
         print("director pass done (plain version kept as video_plain.mp4)", flush=True)
 
     print(f"DONE: {final}  ({total / 60:.1f} min)", flush=True)

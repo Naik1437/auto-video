@@ -104,10 +104,7 @@ def score(spans, moods, hits, total, out):
             if i + L < n:
                 tt = np.arange(L) / SR
                 beat[i:i + L] += amp * np.sin(2 * np.pi * 52 * tt) * np.exp(-tt * 22)
-    mix = (weights["tense"] * (chord([55, 82.4, 110.5], 0.22, 0.12) + rumble * 0.25 + beat * 0.55)
-           + weights["sad"] * chord([220, 261.6, 329.6, 440], 0.09, 0.08)
-           + weights["triumph"] * chord([110, 138.6, 164.8, 220], 0.12, 0.25)
-           + weights["calm"] * chord([110, 164.8], 0.06, 0.1))
+    mix = weights["tense"] * beat * 0.45   # real music comes from the soundtrack; here only heartbeat + hits
     for h in hits:  # bass hit + whoosh into every title card / explosion
         i = int(h * SR)
         L = int(1.6 * SR)
@@ -124,6 +121,109 @@ def score(spans, moods, hits, total, out):
     pcm = (np.stack([mix, mix], 1) * 32767).astype(np.int16)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", "2", "-i", "-",
                     str(out)], input=pcm.tobytes(), check=True)
+
+
+# ---------------- real soundtrack (Kevin MacLeod, incompetech.com, CC BY 4.0) ----------------
+MUSIC_DIR = "https://incompetech.com/music/royalty-free/mp3-royaltyfree/"
+PREFER = {
+    "tense": ["Unseen Horrors", "Gathering Darkness", "Long Note Two", "Echoes of Time", "Stay the Course",
+              "Symmetry"],
+    "sad": ["Night Vigil", "Dark Times", "Sad Trio", "SCP-x6x (Hopes)"],
+    "triumph": ["Five Armies", "Heroic Age", "Volatile Reaction", "Magistar", "Crusade - Heavy Industry",
+                "Strength of the Titans"],
+    "calm": ["Stay the Course", "Night Vigil", "Leaving Home"],
+}
+FEEL = {"tense": ("Suspenseful", "Dark", "Eerie", "Ominous", "Tense"), "sad": ("Somber", "Sad"),
+        "triumph": ("Epic", "Heroic", "Action", "Driving"), "calm": ("Calming", "Mystical")}
+
+
+def _secs(length):
+    parts = [float(x) for x in str(length).split(":")]
+    return sum(v * 60 ** i for i, v in enumerate(reversed(parts)))
+
+
+def pick_tracks(work):
+    """One track per mood from the incompetech catalogue (preferred titles first)."""
+    import urllib.request
+    cat = json.loads(urllib.request.urlopen("https://incompetech.com/music/royalty-free/pieces.json",
+                                            timeout=60).read())
+    rows = cat if isinstance(cat, list) else cat.get("pieces", list(cat.values()))
+    by_title = {str(r.get("title", "")).strip().lower(): r for r in rows if isinstance(r, dict)}
+    chosen, used = {}, set()
+    for m, titles in PREFER.items():
+        r = next((by_title[t.lower()] for t in titles if t.lower() in by_title and t not in used), None)
+        if r is None:  # fall back to the longest track with a matching feel
+            cands = [x for x in by_title.values() if any(f in str(x.get("feel", "")) for f in FEEL[m])
+                     and x.get("title") not in used]
+            r = max(cands, key=lambda x: _secs(x.get("length", "0")), default=None)
+        if r is None:
+            continue
+        used.add(r["title"])
+        dst = work / f"music_{m}.mp3"
+        if not dst.exists():
+            urllib.request.urlretrieve(MUSIC_DIR + urllib.request.quote(r["filename"]), dst)
+        chosen[m] = (r["title"], dst)
+        print(f"  music for {m}: {r['title']}", flush=True)
+    return chosen
+
+
+def soundtrack(spans, moods, total, work, out):
+    """Music follows the story in blocks (no choppy switching), with 3 s crossfades."""
+    tracks = pick_tracks(work)
+    # chunk the story into ~30 s blocks; each block takes the mood that fills most of it
+    blocks, cur = [], []
+    for (a, b), m in zip(spans, moods):
+        cur.append((a, b, m))
+        if cur[-1][1] - cur[0][0] >= 30:
+            blocks.append(cur)
+            cur = []
+    if cur:
+        if blocks and cur[-1][1] - cur[0][0] < 15:
+            blocks[-1] += cur
+        else:
+            blocks.append(cur)
+    rank = {"tense": 3, "triumph": 2, "sad": 1, "calm": 0}
+    merged = []
+    for blk in blocks:
+        dur = {}
+        for a, b, m in blk:
+            dur[m] = dur.get(m, 0) + (b - a)
+        m = max(dur, key=lambda k: (dur[k], rank[k]))
+        if merged and merged[-1][2] == m:
+            merged[-1] = (merged[-1][0], blk[-1][1], m)
+        else:
+            merged.append((blk[0][0], blk[-1][1], m))
+    for k in range(1, len(merged)):  # no gaps between blocks
+        merged[k] = (merged[k - 1][1], merged[k][1], merged[k][2])
+    merged[0] = (0.0, merged[0][1], merged[0][2])
+    merged[-1] = (merged[-1][0], total, merged[-1][2])
+    pieces, offsets = [], {}
+    for k, (a, b, m) in enumerate(merged):
+        mm = m if m in tracks else next(iter(tracks))
+        title, f = tracks[mm]
+        dur = b - a + (3 if k < len(merged) - 1 else 0)
+        start = offsets.get(mm, 0.0)       # continue a track where it left off
+        offsets[mm] = start + dur
+        seg = work / f"seg{k}.wav"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-ss", f"{start:.2f}", "-i", str(f),
+                        "-t", f"{dur:.2f}", "-ar", str(SR), "-ac", "2", str(seg)], check=True)
+        pieces.append(seg)
+    if len(pieces) == 1:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(pieces[0]), str(out)], check=True)
+    else:
+        ins, graph, last = [], [], "0:a"
+        for p in pieces:
+            ins += ["-i", str(p)]
+        for k in range(1, len(pieces)):
+            graph.append(f"[{last}][{k}:a]acrossfade=d=3:c1=tri:c2=tri[x{k}]")
+            last = f"x{k}"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", ";".join(graph),
+                        "-map", f"[{last}]", str(out)], check=True)
+    credits = [tracks[m if m in tracks else next(iter(tracks))][0] for _, _, m in merged]
+    (work / "music_credits.txt").write_text("\n".join(
+        f'Music: "{t}" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 '
+        f'License http://creativecommons.org/licenses/by/4.0/' for t in dict.fromkeys(credits)), encoding="utf-8")
+    print("  soundtrack blocks:", [(round(a), round(b), m) for a, b, m in merged], flush=True)
 
 
 def main():
@@ -161,6 +261,13 @@ def main():
     score(spans, moods, flashes + [a for a, _ in cards], total, work / "score.wav")
     inputs += ["-i", str(work / "score.wav")]
     score_idx = len(overlays) + 1
+    music_idx = None
+    try:
+        soundtrack(spans, moods, total, work, work / "music.wav")
+        inputs += ["-i", str(work / "music.wav")]
+        music_idx = score_idx + 1
+    except Exception as e:
+        print(f"  soundtrack unavailable ({e}); using sound effects only", flush=True)
 
     shake = "+".join(f"between(t,{a:.2f},{a + 0.9:.2f})*(1-(t-{a:.2f})/0.9)" for a in shocks) or "0"
     flash = "+".join(f"exp(-pow((t-{f:.2f})*6,2))" for f in flashes) or "0"
@@ -183,7 +290,15 @@ def main():
                      f"fade=out:st={at + 1.9:.2f}:d=0.5:alpha=1[c{k}]")
         chain.append(f"[{last}][c{k}]overlay=eof_action=pass:enable='between(t,{at:.2f},{at + 2.4:.2f})'[o{k}]")
         last = f"o{k}"
-    chain.append(f"[0:a][{score_idx}:a]amix=inputs=2:duration=first:normalize=0:weights='1 0.42'[a]")
+    if music_idx:
+        # music sits under the voice and swells in the pauses (side-chain ducking)
+        chain.append("[0:a]asplit=2[voice][key]")
+        chain.append(f"[{music_idx}:a]volume=0.55[mus]")
+        chain.append("[mus][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[duck]")
+        chain.append(f"[voice][duck][{score_idx}:a]amix=inputs=3:duration=first:normalize=0:weights='1 1 0.45',"
+                     "loudnorm=I=-14:TP=-1.5:LRA=11[a]")
+    else:
+        chain.append(f"[0:a][{score_idx}:a]amix=inputs=2:duration=first:normalize=0:weights='1 0.42'[a]")
     dst = out_dir / ("preview_cinematic.mp4" if limit else "video_cinematic.mp4")
     cmd = ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(chain),
            "-map", f"[{last}]", "-map", "[a]", "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", "veryfast",
