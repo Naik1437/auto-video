@@ -175,7 +175,7 @@ def main():
          f"eq=gamma_r='1+0.45*abs(sin(5*t))':gamma_g='1-0.12*abs(sin(5*t))':eval=frame:enable='{union(alarm)}',"
          f"eq=brightness='0.55*({flash})':eval=frame,"
          f"crop=w=iw-56:h=ih-56:x='28+({shake})*18*sin(t*61)':y='28+({shake})*18*cos(t*47)',"
-         "scale=1920:1080,vignette=angle=PI/4.2,noise=alls=7:allf=t,"
+         "scale=1920:1080,vignette=angle=PI/4.2,noise=alls=3:allf=t,"
          "drawbox=x=0:y=0:w=iw:h=118:color=black:t=fill,drawbox=x=0:y=ih-118:w=iw:h=118:color=black:t=fill[v0]")
     chain, last = [v], "v0"
     for k, (idx, at) in enumerate(overlays):
@@ -187,7 +187,7 @@ def main():
     dst = out_dir / ("preview_cinematic.mp4" if limit else "video_cinematic.mp4")
     cmd = ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(chain),
            "-map", f"[{last}]", "-map", "[a]", "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", "veryfast",
-           "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+           "-crf", "22", "-maxrate", "12M", "-bufsize", "24M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
            str(dst)]
     subprocess.run(cmd, check=True)
     from collections import Counter
