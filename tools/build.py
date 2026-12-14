@@ -311,6 +311,9 @@ def main():
                 d = np.tile(np.linspace(0, 1, H, dtype=np.float32)[:, None], (1, W))
             prev = motion.render(pic, d, aud, lengths[i], i, scenes[i]["prompt"], c, prev, FPS,
                                  allow_cutout=not calm)
+            if lengths[i] > 4.5:  # long still shot -> cut to a closer framing halfway
+                motion.punch_cut(c)
+                prev = None
         except Exception as e:
             if use_3d:
                 print(f"  motion failed on scene {i + 1} ({e}); using zoom", flush=True)

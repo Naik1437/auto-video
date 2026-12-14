@@ -268,6 +268,22 @@ def render(img_path, depth, audio, secs, scene_no, prompt, out, prev_frame=None,
     return last
 
 
+def punch_cut(clip, at=0.55, w=1920, h=1080):
+    """Long still-picture shot -> two shots: wide, then a hard cut to a closer framing."""
+    secs = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                 "-of", "default=nw=1:nk=1", str(clip)], check=True, capture_output=True,
+                                text=True).stdout)
+    t1 = secs * at
+    tmp = clip.with_suffix(".cut.mp4")
+    vf = (f"[0:v]split[a][b];[a]trim=0:{t1:.3f},setpts=PTS-STARTPTS[a1];"
+          f"[b]trim={t1:.3f},setpts=PTS-STARTPTS,crop=iw/1.3:ih/1.3,scale={w}:{h}:flags=lanczos,setsar=1[b1];"
+          f"[a1][b1]concat=n=2:v=1:a=0,format=yuv420p[v]")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(clip), "-filter_complex", vf, "-map", "[v]",
+                    "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy",
+                    "-video_track_timescale", "24000", str(tmp)], check=True)
+    tmp.replace(clip)
+
+
 def render_ai_clip(anim, audio, secs, prompt, out, fps=24, w=1920, h=1080, clean_frames=None):
     """Use a real AI-animated clip (from Kaggle) for this scene, timed to the voice.
     Only the clean part (before any morphing) is used, never slowed down much;
@@ -279,14 +295,31 @@ def render_ai_clip(anim, audio, secs, prompt, out, fps=24, w=1920, h=1080, clean
     clean = min(src, (clean_frames or 10**6) / 24.0)
     n = max(2, round(secs * fps))
     target = n / fps
-    vf = f"[0:v]trim=0:{clean:.3f},setpts=PTS-STARTPTS"
+    smooth = "minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
     if target <= clean * 1.15:
-        vf += f",setpts=PTS*{max(target / clean, 0.5):.4f}"
+        vf = (f"[0:v]trim=0:{clean:.3f},setpts=PTS-STARTPTS,setpts=PTS*{max(target / clean, 0.5):.4f}"
+              f",scale={w}:{h}:flags=lanczos,fps={fps},format=yuv420p[v]")
     else:
-        reps = int(target // (2 * clean)) + 1
-        vf += (f",split[f][b];[b]reverse[r];[f][r]concat=n=2:v=1:a=0,"
-               f"loop=loop={reps}:size={int(2 * clean * 24) + 2}:start=0,setpts=N/24/TB")
-    vf += f",scale={w}:{h}:flags=lanczos,fps={fps},format=yuv420p[v]"
+        # never play backwards: smooth slow motion first, then (if the line is long) a cut to a
+        # close-up of the final moment with a slow push, the way an editor would cover it
+        f = target / clean
+        if f > 2.0:
+            f = 1.6
+        d1 = clean * f
+        rest = target - d1
+        shot1 = (f"trim=0:{clean:.3f},setpts=PTS-STARTPTS,scale=960:540,setpts=PTS*{f:.4f},{smooth},"
+                 f"scale={w}:{h}:flags=lanczos,fps={fps},format=yuv420p")
+        if rest < 0.05:
+            vf = f"[0:v]{shot1}[v]"
+        else:
+            last = max(0.0, clean - 1.5 / fps)
+            hold = int(rest * fps) + 2
+            vf = (f"[0:v]split[p][q];[p]{shot1}[s1];"
+                  f"[q]trim={last:.3f}:{clean:.3f},setpts=PTS-STARTPTS,select='eq(n,0)',"
+                  f"loop=loop={hold}:size=1:start=0,setpts=N/{fps}/TB,scale={w * 2}:{h * 2}:flags=lanczos,"
+                  f"crop={int(w * 2 / 1.3)}:{int(h * 2 / 1.3)}:x='(iw-ow)/2+(t-{rest / 2:.3f})*24':"
+                  f"y='(ih-oh)/2-(t-{rest / 2:.3f})*8',scale={w}:{h}:flags=lanczos,fps={fps},"
+                  f"format=yuv420p[s2];[s1][s2]concat=n=2:v=1:a=0[v]")
     cmd = ["ffmpeg", "-y", "-i", str(anim), "-i", str(audio)]
     if sfx:
         sfx_file = out.with_suffix(".sfx.wav")
