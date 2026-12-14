@@ -18,7 +18,7 @@ import sys
 import time
 import urllib.parse
 
-FPS = 30
+FPS = 24
 W, H = 1920, 1080
 ZOOM = 0.10  # how far each picture zooms (10%)
 
@@ -157,7 +157,7 @@ def make_clip(img, audio, secs, zoom_in, out):
          "-vf", vf, "-af", "apad", "-t", f"{frames / FPS:.3f}",
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-         "-video_track_timescale", "30000", str(out)])
+         "-video_track_timescale", "24000", str(out)])
 
 
 def srt_time(t):
@@ -263,24 +263,48 @@ def main():
     if use_3d:
         import depth_camera
         import motion
+    # How many frames of each AI clip stay clean (checker scores from Kaggle, every 8th frame).
+    KEEP_SIM, MIN_CLEAN = 0.98, 36
+    anim_clean = {}
+    alog = work / "anim" / "log.json"
+    if alog.exists():
+        for x in json.loads(alog.read_text()).get("clips", []):
+            sims = x.get("similarity") or []
+            if not sims:
+                continue
+            k = next((j for j, v in enumerate(sims) if v < KEEP_SIM), None)
+            anim_clean[x["name"]] = 73 if k is None else max(0, (k - 1) * 8 + 4)
+        print(f"AI clips clean enough: {sum(v >= MIN_CLEAN for v in anim_clean.values())}/{len(anim_clean)}",
+              flush=True)
     prev = None
     for i in range(len(scenes)):
         c = work / "clips" / f"{i:03}.mp4"
         pic, aud = work / "pics" / f"{i:03}.jpg", work / "voice" / f"{i:03}.{ext}"
         try:
             anim = work / "anim" / "clips" / f"{i:03}.mp4"
-            if anim.exists() and use_3d:
-                motion.render_ai_clip(anim, aud, lengths[i], scenes[i]["prompt"], c, FPS)
+            clean = anim_clean.get(f"{i:03}")
+            if anim.exists() and use_3d and (clean is None or clean >= MIN_CLEAN):
+                motion.render_ai_clip(anim, aud, lengths[i], scenes[i]["prompt"], c, FPS, clean_frames=clean)
                 prev = None
                 print(f"clip {i + 1}/{len(scenes)}", flush=True)
                 continue
+            if anim.exists():
+                print(f"  AI clip for scene {i + 1} morphs too early; using calm 3D camera instead", flush=True)
+                calm = True
+                sharp = work / "pics" / f"{i:03}_sharp.jpg"  # the AI clip's sharp first frame
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(anim), "-frames:v", "1",
+                                "-vf", f"scale={W}:{H}", "-q:v", "2", str(sharp)], check=True)
+                pic = sharp
+            else:
+                calm = False
             if not use_3d:
                 raise RuntimeError("offline")
             d = depth_camera.depth_map(pic, W, H) if not os.environ.get("TEST_3D") else None
             if d is None:  # offline test: fake depth (bottom of picture = near)
                 import numpy as np
                 d = np.tile(np.linspace(0, 1, H, dtype=np.float32)[:, None], (1, W))
-            prev = motion.render(pic, d, aud, lengths[i], i, scenes[i]["prompt"], c, prev, FPS)
+            prev = motion.render(pic, d, aud, lengths[i], i, scenes[i]["prompt"], c, prev, FPS,
+                                 allow_cutout=not calm)
         except Exception as e:
             if use_3d:
                 print(f"  motion failed on scene {i + 1} ({e}); using zoom", flush=True)

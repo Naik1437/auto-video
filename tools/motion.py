@@ -169,12 +169,12 @@ def make_sfx(kinds, secs, out, sr=48000):
 
 
 # ---------------- render one scene ----------------
-def render(img_path, depth, audio, secs, scene_no, prompt, out, prev_frame=None, fps=30):
+def render(img_path, depth, audio, secs, scene_no, prompt, out, prev_frame=None, fps=24, allow_cutout=True):
     """Writes the clip and returns its last frame (for the next scene's dissolve)."""
     img = cv2.imread(str(img_path))
     h, w = img.shape[:2]
     motion, overlay, sfx = plan(prompt)
-    mask, bg = cutout(img) if motion != "none" else (None, img)
+    mask, bg = cutout(img) if (motion != "none" and allow_cutout) else (None, img)
     if mask is None:
         motion_obj = "none"
     else:
@@ -204,7 +204,7 @@ def render(img_path, depth, audio, secs, scene_no, prompt, out, prev_frame=None,
         cmd += ["-af", "apad"]
     cmd += ["-t", f"{n / fps:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-            "-video_track_timescale", "30000", str(out)]
+            "-video_track_timescale", "24000", str(out)]
     enc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def cam(src, t, p):
@@ -268,30 +268,36 @@ def render(img_path, depth, audio, secs, scene_no, prompt, out, prev_frame=None,
     return last
 
 
-def render_ai_clip(anim, audio, secs, prompt, out, fps=30, w=1920, h=1080):
-    """Use a real AI-animated clip (from Kaggle) for this scene, timed to the voice."""
+def render_ai_clip(anim, audio, secs, prompt, out, fps=24, w=1920, h=1080, clean_frames=None):
+    """Use a real AI-animated clip (from Kaggle) for this scene, timed to the voice.
+    Only the clean part (before any morphing) is used, never slowed down much;
+    for long lines it plays forward then backward (a smooth loop)."""
     _, _, sfx = plan(prompt)
     src = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                                 "-of", "default=nw=1:nk=1", str(anim)],
                                check=True, capture_output=True, text=True).stdout)
+    clean = min(src, (clean_frames or 10**6) / 24.0)
     n = max(2, round(secs * fps))
-    f = (n / fps) / src
-    if f <= 1.8:
-        vf = f"[0:v]setpts=PTS*{max(f, 0.6):.4f}"
-    else:  # very long line: play forward then backward, then slow to fit
-        vf = f"[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0,setpts=PTS*{f / 2:.4f}"
+    target = n / fps
+    vf = f"[0:v]trim=0:{clean:.3f},setpts=PTS-STARTPTS"
+    if target <= clean * 1.15:
+        vf += f",setpts=PTS*{max(target / clean, 0.5):.4f}"
+    else:
+        reps = int(target // (2 * clean)) + 1
+        vf += (f",split[f][b];[b]reverse[r];[f][r]concat=n=2:v=1:a=0,"
+               f"loop=loop={reps}:size={int(2 * clean * 24) + 2}:start=0,setpts=N/24/TB")
     vf += f",scale={w}:{h}:flags=lanczos,fps={fps},format=yuv420p[v]"
     cmd = ["ffmpeg", "-y", "-i", str(anim), "-i", str(audio)]
     if sfx:
         sfx_file = out.with_suffix(".sfx.wav")
-        make_sfx(sfx, n / fps, sfx_file)
+        make_sfx(sfx, target, sfx_file)
         cmd += ["-i", str(sfx_file), "-filter_complex",
                 vf + ";[1:a]apad[vo];[2:a]volume=0.55[s];[vo][s]amix=inputs=2:duration=first:normalize=0[a]",
                 "-map", "[v]", "-map", "[a]"]
     else:
         cmd += ["-filter_complex", vf + ";[1:a]apad[a]", "-map", "[v]", "-map", "[a]"]
-    cmd += ["-t", f"{n / fps:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+    cmd += ["-t", f"{target:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-            "-video_track_timescale", "30000", str(out)]
+            "-video_track_timescale", "24000", str(out)]
     subprocess.run(cmd, check=True, capture_output=True)
-    print(f"  AI-animated clip used, sound={sfx}", flush=True)
+    print(f"  AI-animated clip used ({clean:.1f}s clean), sound={sfx}", flush=True)
