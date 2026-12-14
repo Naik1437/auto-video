@@ -42,7 +42,7 @@ def plan(prompt):
     elif has("man", "men", "soldier", "pilot", "officer", "crowd", "engineer", "crew", "shepherd",
              "instructor", "teacher", "technician", "porters", "people", "hand"):
         motion = "breathe"
-    if has("explosion", "explosions", "hit by a missile", "flash", "firing rockets"):
+    if has("explosion", "explosions", "hit by a missile", "firing rockets") or re.search(r"\bflash\b", p):
         overlay.append("flash")
         sfx.append("boom")
     if has("eject"):

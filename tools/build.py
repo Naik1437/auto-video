@@ -167,7 +167,13 @@ def srt_time(t):
 
 def make_thumbnail(img, text, fallback, out):
     from PIL import Image, ImageDraw, ImageFont, features
+    from PIL import ImageEnhance
     im = Image.open(img).convert("RGB").resize((1280, 720))
+    im = ImageEnhance.Contrast(ImageEnhance.Brightness(im).enhance(0.72)).enhance(1.35)
+    im = ImageEnhance.Color(im).enhance(0.8)
+    glow = Image.new("RGB", im.size, (200, 40, 0))       # red danger glow from the bottom
+    mask = Image.linear_gradient("L").resize(im.size)
+    im = Image.composite(glow, im, mask.point(lambda v: int(v * 0.45)))
     d = ImageDraw.Draw(im)
     hindi_font = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"
     if features.check("raqm") and os.path.exists(hindi_font):
@@ -354,6 +360,14 @@ def main():
     (out_dir / "youtube.txt").write_text(
         f"TITLE:\n{cfg['title']}\n\nDESCRIPTION:\n{cfg.get('description', '')}\n\n"
         f"TAGS:\n{', '.join(cfg.get('tags', []))}\n", encoding="utf-8")
+
+    if cfg.get("director", True) and not offline:
+        subprocess.run([sys.executable, str(pathlib.Path(__file__).parent / "director.py"), str(project)],
+                       check=True)
+        plain = out_dir / "video_plain.mp4"
+        final.replace(plain)
+        (out_dir / "video_cinematic.mp4").replace(final)
+        print("director pass done (plain version kept as video_plain.mp4)", flush=True)
 
     print(f"DONE: {final}  ({total / 60:.1f} min)", flush=True)
 
